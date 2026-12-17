@@ -49,9 +49,10 @@ Two filtered marker signals are absent from the exports and were not compared.
   a different range per platform and trial; it is stored in each export (`ForcePlatformZeros`, two
   marker frames per platform) and the validation uses it. The baseline is the mean of the filtered
   channels over all analog samples of that range.
-* **Unloaded threshold.** In the reference a sample is unloaded exactly when the vertical force is below
-  about -5 N (largest unloaded value -5.02 N, smallest loaded value -4.99 N, eight trials). The value
-  is not documented with the dataset; `--min-force -5` reproduces it.
+* **Unloaded threshold.** The export script the authors published with their example code sets the
+  force-platform threshold to -5 (N). The data agree: a sample is unloaded exactly when the vertical
+  force is below -5 N (largest unloaded value -5.02 N, smallest loaded value -4.99 N, eight trials).
+  `--min-force -5` reproduces it.
 
 ## Not validated
 

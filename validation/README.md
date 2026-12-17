@@ -34,4 +34,5 @@ MOCAPCORE_WALKING_DATA=dataset pytest
 Processing settings used by the dataset authors, as documented with the data: markers low-pass 6 Hz with
 120 reflected samples; analog channels low-pass 25 Hz; force-platform baseline taken over a range of 20
 marker frames per platform, stored in each export as `ForcePlatformZeros`. The `--min-force -5` threshold
-is not documented; it was read off the data (see docs/VALIDATION.md).
+is the one set in the export script published with the authors' example code
+(https://github.com/timvanderzee/human-walking-biomechanics, MIT licence).
