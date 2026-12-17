@@ -1,0 +1,30 @@
+# Provenance
+
+This file states plainly where the contents of the repository come from.
+
+## Reference data
+
+Only the public walking dataset named in [validation/README.md](../validation/README.md) is used as a
+reference. Its authors released it under CC0. No data file from it is stored in this repository; the
+validation script reads a local copy.
+
+## Methods
+
+* The filter design (second-order Butterworth, forward-backward, cut-off correction and pre-warping) and
+  the force-platform formulas (axes from the corners, centre of pressure, free moment) are standard and
+  published; see docs/METHODS.md for the references and the exact form used.
+* The numerical details that decide the last stored digit (which steps are single precision, the
+  start-up of the recursion, the handling of the ends, the baseline of type-4 platforms) are not
+  published anywhere we know of. They were found by comparing computed values with reference values.
+* Part of that work was first done in an earlier, private project on other recordings. Nothing from
+  those recordings is in this repository. Every detail kept here has been confirmed on the public
+  dataset, and where the public dataset showed a different behaviour (the form of the cut-off
+  correction, the type of force platform) the public dataset decided.
+* The type-4 force-platform computation, the baseline rule, the height of the platform centre and the
+  unloaded threshold were worked out on the public dataset alone.
+
+## What "validated" means here
+
+Agreement of stored values with the values exported by the dataset authors' processing software, as
+reported in docs/VALIDATION.md. It is evidence that this library and that software compute the same
+thing on those recordings; it is not a statement about either being right in an absolute sense.
