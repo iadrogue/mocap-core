@@ -44,10 +44,12 @@ def test_segment_model_matches_the_reference():
     model = v.build_model(standing_positions(Recording(standing)), *parsed)
     trial = int(os.path.basename(mats[0]).split("_T")[1][:2])
     t = v.Tally()
-    assert v.check_trial(v.find(DATA, f"p{part}_trial{trial}.c3d"), mats[0], model, parsed[0], t)
+    assert v.check_trial(v.find(DATA, f"p{part}_trial{trial}.c3d"), mats[0], model, parsed[0], t, parsed[2], True)
     worst = {k: max(d.max() for d in rows) for k, rows in t.rows.items()}
     for k in ("pelvis: proximal end (m)", "hip joint centre (m)", "shank: proximal end (m)", "shank: distal end (m)",
               "foot: proximal end (m)", "foot: distal end (m)"):
         assert worst[k] < 5e-6, k
     assert worst["thigh: proximal end (m)"] < 2e-3 and worst["ankle angle (deg)"] < 0.01
     assert worst["hip angle (deg)"] < 1.0 and worst["knee angle (deg)"] < 1.0
+    assert worst["ankle moment (N m/kg)"] < 1e-3 and worst["foot: proximal force (N)"] < 0.05
+    assert worst["knee moment (N m/kg)"] < 0.05 and worst["hip moment (N m/kg)"] < 0.05
