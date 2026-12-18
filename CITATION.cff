@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "mocapcore: core processing for optical motion capture, validated against public data"
+type: software
+authors:
+  - family-names: "Adrogué"
+    given-names: "Ignacio"
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/iadrogue/mocap-core"
+keywords: [biomechanics, motion capture, c3d, gait, inverse dynamics]
+references:
+  - type: article
+    title: "A biomechanics dataset of healthy human walking at various speeds, step lengths and step widths"
+    authors:
+      - family-names: "van der Zee"
+        given-names: "T. J."
+      - family-names: "Mundinger"
+        given-names: "E. M."
+      - family-names: "Kuo"
+        given-names: "A. D."
+    journal: "Scientific Data"
+    year: 2022
+    doi: "10.1038/s41597-022-01817-1"

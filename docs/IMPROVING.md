@@ -86,13 +86,12 @@ trochanter, iterated axes, virtual medial points, and virtual proximal pairs aro
 * **Continuous integration** across Python and NumPy versions. Single-precision steps are sensitive to
   how NumPy rounds, so a NumPy change should fail a test, not change a result quietly.
 * **Features often needed next:** gait event detection from markers or force, time normalisation to
-  the gait cycle, joint power, gap filling, upper-body segments, export to common formats (CSV, MAT, an
+  the gait cycle, gap filling, upper-body segments, export to common formats (CSV, MAT, an
   OpenSim motion file).
 * **Configurable assignment:** the distance limit is already a parameter; the statistic and the review
   helper above would follow the same pattern.
 
-## 5. Before a first release
+## 5. Towards a release
 
-* Choose a licence (none has been chosen).
-* Set the version and add a changelog.
-* Cite the dataset and the published methods (see PROVENANCE.md) in the README as well.
+* Publish a first tagged release on PyPI once the API has had outside users.
+* A small example dataset inside the repository, so the README example runs without a download.

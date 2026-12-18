@@ -28,7 +28,8 @@ pip install -e .            # numpy and ezc3d
 pip install -e .[test]      # plus pytest and scipy for the tests and the validation script
 ```
 
-`numba` is optional; when it is installed the filter runs much faster.
+`numba` is optional; when it is installed the filter runs much faster. Tested with Python 3.10 to 3.12
+(the C3D reader `ezc3d` must have a build for your Python version).
 
 ## Use
 
@@ -151,4 +152,20 @@ python validation/validate_walking.py /path/to/dataset --min-force -5
 
 ## Status
 
-Version 0.1, not released. A licence has not been chosen yet.
+Version 0.1. The API may still change before 1.0; see [CHANGELOG.md](CHANGELOG.md).
+
+## Contributing
+
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). The open points listed in
+[docs/IMPROVING.md](docs/IMPROVING.md) are good places to start.
+
+## Citing
+
+If you use this library in published work, please cite it (see [CITATION.cff](CITATION.cff)) and the
+dataset it is validated on: van der Zee, T. J., Mundinger, E. M., & Kuo, A. D. (2022). A biomechanics
+dataset of healthy human walking at various speeds, step lengths and step widths. *Scientific Data*.
+https://doi.org/10.1038/s41597-022-01817-1
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
