@@ -121,7 +121,10 @@ each), projecting the trochanter onto the frontal plane instead of turning it in
 distance from the hip centre, or fitting a weighted plane through the centroid, the hip centre or the
 knee midpoint are all further from the reference. The offset between the exact template and the
 library's grows with the trochanter's distance from the plane of the hip centre and the epicondyles, but
-not by a fixed law (the length that would make it a circular arc ranges from 0.8 to 2.4 m).
+not by a fixed law (the length that would make it a circular arc ranges from 0.8 to 2.4 m). A virtual
+proximal pair around the hip centre, like the knee pair (at the trochanter's distance, half or twice
+that, along the trochanter direction or across it, with or without the hip centre and trochanter as
+extra points), is far further off: about 12 mrad median, against 0.3 mrad for the library's form.
 
 The library enters the knee pair with its axial offsets reversed, which is closest (thigh ends 0.02 to
 0.7 mm from the reference; the unreversed form gives 0.3 to 2 mm). Everything computed in thigh axes
@@ -216,8 +219,9 @@ The dataset's workspaces store no assignment commands, only the model's `Segment
 0.5 m: the assignment is automatic. What the export shows:
 
 * The assigned frames are always whole force structures (runs of frames with positive vertical force):
-  no structure is partly assigned. At analog rate, a structure assigned from frame a to frame b-1 covers
-  samples 10a+1 to 10b-1, so only frame-level decisions are visible.
+  no structure is partly assigned. At analog rate (frames and samples counted from 0, frame f at sample
+  10f), a structure of frames a to b-1 covers samples 10a-9 to 10b-1: every sample after the last
+  frame without positive force up to the next one. Only frame-level decisions are visible.
 * Per frame, neither the distance from the centre of pressure to a foot nor the force level separates
   assigned from unassigned frames; some loaded contacts (600 N, 140 frames) are not assigned at all.
 * Per structure, the mean 3-D distance from the centre of pressure to the nearest foot's centre of mass
@@ -248,6 +252,35 @@ pressure from another sample of the frame or averaged over the frame; the centre
 earlier or later, or from unfiltered markers; distance to segment ends or the segment axis; median,
 weighted, root-mean-square, trimmed or off-by-one means; structures defined by any positive sample in
 the frame. The rule is kept as described in METHODS.md.
+
+Checked further, again without finding the exact rule:
+
+* The structure extended by the neighbouring frame (before, after or both): 2,800 to 3,272 differences.
+* Frames dropped when their distance lies more than 1.5 to 5 standard deviations from the structure's
+  mean (once or repeated): 664 or more.
+* Structures defined on analog samples (runs of samples with positive force, centre of mass
+  interpolated to the sample), with the mean, median or a trimmed mean: worse on six test trials.
+* The centre of pressure moved to another height before measuring the distance (lab floor, or the
+  platform surface plus or minus 0.02 to 0.2 m): the lab floor gives 1,640 differences.
+* Some statistics do come closer without matching: a power mean of the distances with exponent 0.75
+  gives 487 differences, and the platform surface raised by 0.02 m gives 524. Neither has a physical
+  reason, and both are tuned to this data, so neither is adopted.
+
+Two facts bound what the reference can be doing:
+
+* **The differences are one-sided.** With the plain mean, the library never assigns a contact above
+  20 N that the export leaves unassigned. All 135 such disagreements are contacts that the export assigns
+  to a foot and the library leaves out. Any minimum force for the frames that enter the mean (0.5 to
+  10 N) assigns 156 to 195 contacts that the export leaves out, so it trades one kind of difference for
+  the other.
+* **Frame distances alone cannot decide it.** Among two-frame structures, one at 0.562 m and 0.582 m
+  from the nearest foot is assigned, while another at 0.467 m and 0.540 m is not. Both force values
+  of each are small and positive. No statistic of the two distances puts both on the right side of the
+  limit. The reference therefore uses something that is not in the exported frame values: for example
+  data between the frames, a centre of pressure computed in another way inside the software, or
+  earlier decisions.
+
+The ideas that follow from this are in [IMPROVING.md](IMPROVING.md).
 
 ### Conventions of this dataset
 

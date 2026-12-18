@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mocapcore"
 version = "0.1.0"
-description = "Core processing for optical motion capture: C3D reading, low-pass filtering, force platforms. Checked value by value against public data."
+description = "Core processing for optical motion capture: C3D reading, filtering, force platforms, a lower-body segment model and inverse dynamics. Checked value by value against public data."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "ezc3d>=1.5"]

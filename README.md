@@ -147,6 +147,7 @@ python validation/validate_walking.py /path/to/dataset --min-force -5
 * [docs/METHODS.md](docs/METHODS.md): the formulas, and the precision details that decide the last digit
 * [docs/VALIDATION.md](docs/VALIDATION.md): what was compared, how, and what is still open
 * [docs/PROVENANCE.md](docs/PROVENANCE.md): where the methods and the reference data come from
+* [docs/IMPROVING.md](docs/IMPROVING.md): open points, and ideas for further work
 
 ## Status
 
