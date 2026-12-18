@@ -69,7 +69,11 @@ poses = model.track({k: lowpass(rec.marker(k), 6.0, rec.rate) for k in model.mar
 angles = model.joint_angles(poses)                       # {"R hip": (frames, 3) degrees, ...}
 kin = model.kinematics(poses, rec.rate)
 
-plates = [tuple(at_frames(v, rec.analog_per_frame) for v in plate.compute(...)) for plate, _ in force_platforms(rec)]
+plates = []                                              # per platform, at the marker frames
+for plate, channels in force_platforms(rec):
+    volts = lowpass(rec.analog[:, channels], fc=25.0, fs=rec.analog_rate)
+    out = plate.compute(volts, plate.baseline(volts, first=0, last=199), min_force=20.0)
+    plates.append(tuple(at_frames(v, rec.analog_per_frame) for v in out))
 segments = assignment_masks([(f[:, 2], cop) for f, cop, _ in plates], {n: kin[n].cg for n in model.segments})
 loads = model.inverse_dynamics(poses, kin, ground_on_feet(plates, {s: segments[s + "FT"] for s in "RL"}))
 joints = model.joint_loads(poses, kin, loads)            # {"R knee": {"moment": ..., "power": ...}, ...}
