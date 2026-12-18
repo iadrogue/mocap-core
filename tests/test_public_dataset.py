@@ -24,9 +24,8 @@ def test_first_available_trial_matches_the_reference():
     for k in ("markers, as recorded (m)", "marker residual and camera mask", "markers, low-pass 6 Hz (m)",
               "analog, as recorded (V)", "analog, low-pass 25 Hz (V)"):
         assert share[k] == 1.0, k
-    assert share["ground reaction force (N)"] > 0.99
-    assert share["centre of pressure, load > 50 N (m)"] > 0.99
-    assert share["free moment, load > 50 N (N m)"] > 0.97
+    for k in ("ground reaction force (N)", "centre of pressure (m)", "free moment (N m)"):
+        assert share[k] == 1.0, k
 
 
 def _first_participant():

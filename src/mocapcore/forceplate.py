@@ -45,7 +45,11 @@ class ForcePlatform:
         self.centre = self.centre + n * float((centre_d - self.centre) @ n)
         self.origin = np.asarray(origin_mm, float) / 1000.0
         self.type = int(plate_type)
-        self.cal_matrix = None if cal_matrix is None else np.asarray(cal_matrix, F32)
+        # The calibration values are taken through their 6-significant-digit decimal form ("%g") and back to
+        # single precision: some stored values lie one step away from the nearest float to that decimal, and
+        # the reference uses the decimal (docs/VALIDATION.md, force platforms).
+        self.cal_matrix = None if cal_matrix is None else np.array(
+            [[float("%g" % float(np.float32(v))) for v in row] for row in np.asarray(cal_matrix, float)], F32)
 
     # ------------------------------------------------------------------
     def baseline(self, channels, first, last):

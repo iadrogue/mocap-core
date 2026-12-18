@@ -25,11 +25,9 @@ trials 2 and 20, participant 2 trial 12, participant 3 trial 10, participants 5,
 | Markers, low-pass 6 Hz (m) | 42,582,615 | 42,582,615 | 100 % | 0 |
 | Analog as recorded (V) | 49,850,760 | 49,850,760 | 100 % | 0 |
 | Analog, low-pass 25 Hz (V) | 49,850,760 | 49,850,760 | 100 % | 0 |
-| Ground reaction force (N) | 24,925,380 | 24,818,393 | 99.57 % | 2.4e-4 |
-| Centre of pressure (m) | 24,925,380 | 24,827,181 | 99.61 % | see below |
-| Free moment (N m) | 24,925,380 | 24,704,503 | 99.11 % | see below |
-| Centre of pressure, load above 50 N | 14,982,498 | 14,960,588 | 99.85 % | 4.8e-7 |
-| Free moment, load above 50 N | 14,982,498 | 14,805,234 | 98.82 % | 3.1e-5 |
+| Ground reaction force (N) | 24,925,380 | 24,925,380 | 100 % | 0 |
+| Centre of pressure (m) | 24,925,380 | 24,925,380 | 100 % | 0 |
+| Free moment (N m) | 24,925,380 | 24,925,380 | 100 % | 0 |
 
 Twelve filtered marker signals are absent from the exports and were not compared. The recordings store
 markers as integers with DEC-format floating-point parameters; the residual and camera mask are the
@@ -37,17 +35,17 @@ low and high byte of each sample's fourth word, the residual in units of the poi
 
 ## Reading the force-platform rows
 
-* The force differs from the reference in 0.43 % of the values, always by one single-precision step,
-  and only in the horizontal components. The cause is not identified. Ruled out on four trials: other
-  orders of the six-term sum, fused multiply-add for any subset of the terms, sums or products in double
-  precision, other ways of applying the moment scale, other baseline arithmetic or ranges, and filtering
-  after removing the baseline.
-* The centre of pressure is a moment divided by the vertical force. On an instrumented treadmill each
-  platform is unloaded for part of every stride, and around those instants the force passes through
-  zero: one step in the force then moves the quotient by an arbitrary amount (differences of metres
-  occur at loads of a fraction of a newton). The rows "load above 50 N" show the agreement where the
-  quantity is meaningful.
-* The free moment inherits both effects.
+* **Calibration values.** The six-by-six calibration matrix is taken through its 6-significant-digit
+  decimal form and back to single precision before use (METHODS.md, section 3). Some values in these
+  files lie one step away from the single-precision number nearest their own decimal: -3635.2998 is
+  stored where the nearest float to -3635.3 is -3635.3000. With the stored values as they are, 0.4 % of
+  the force values differed by one step (only horizontal components; 0.9 % of the free moment), and
+  the centre of pressure, a moment divided by a force that passes through zero twice per stride,
+  differed by up to kilometres near those instants. Found by solving for the coefficients the
+  reference must have used: one step off in 2 to 4 of the 18 force-row coefficients per platform, the
+  same in every trial of that platform, each time the float nearest the decimal.
+* With that, force, centre of pressure and free moment are identical in every value, including the
+  centre of pressure at loads of a fraction of a newton.
 
 ## Settings that are not in the files
 
@@ -117,6 +115,13 @@ legs:
   symmetric about the axis, but the trochanter's axial position and the pair's tilt differ from their
   values measured along the hip-knee axis by up to 1.8 mm; no single axis direction, iteration, virtual
   medial point or least-squares plane reproduces them.
+
+Checked again on 18 legs (participants 2 to 10): giving the points unequal weights in the fit (0.5 to 4
+each), projecting the trochanter onto the frontal plane instead of turning it into it, keeping its
+distance from the hip centre, or fitting a weighted plane through the centroid, the hip centre or the
+knee midpoint are all further from the reference. The offset between the exact template and the
+library's grows with the trochanter's distance from the plane of the hip centre and the epicondyles, but
+not by a fixed law (the length that would make it a circular arc ranges from 0.8 to 2.4 m).
 
 The library enters the knee pair with its axial offsets reversed, which is closest (thigh ends 0.02 to
 0.7 mm from the reference; the unreversed form gives 0.3 to 2 mm). Everything computed in thigh axes
@@ -221,7 +226,7 @@ The dataset's workspaces store no assignment commands, only the model's `Segment
   first frame, the peak, the median, the horizontal distance, an analog-rate mean, frames on the plate,
   or the window shifted by one frame at either end all agree less well.
 
-Agreement of the rule with the export, 51 trials:
+Agreement of the rule with the export, 51 trials (with the exact platform outputs above):
 
 | | Agree | Of |
 |---|---:|---:|
@@ -229,10 +234,20 @@ Agreement of the rule with the export, 51 trials:
 | Contacts above 20 N | 5,696 (97.7 %) | 5,833 |
 | Platform frames | 718,527 (98.42 %) | 730,046 |
 
-On the first eight trials: the 17 contacts that differ were assigned in the export but have a mean distance of 0.50 to 0.62 m here;
-no unassigned contact is below 0.66 m. The best single limit on these data would be about 0.51 m rather than
-0.5 m, so some detail is still missing (for instance in how the reference averages). It is left at the
-documented 0.5 m.
+The 0.5 m limit itself is confirmed: of the 53,164 structures, none that the export leaves unassigned has
+a mean distance below 0.5 m here (the smallest is 0.50009 m). The differences are almost all one-sided:
+about 600 structures that the export does assign have a mean of 0.50 to 0.65 m here, most of them tiny
+(1 to 4 N, 2 to 4 frames), some full contacts whose mean is raised by a single frame near zero force
+(at 0.002 N the centre of pressure lies 32 m away; that value is the exported one). The reference's
+statistic is therefore lower than this mean for some structures and never higher across the limit. Ruled
+out, each giving more differences than the plain mean (626 with the export read per structure): leaving
+out or replacing (plate centre, lab origin, previous or next value) frames below a force threshold of
+0.005 to 2 N; capping or dropping far frames; clamping the centre of pressure to the platform outline;
+the mean over analog samples (any window, centre of mass held or interpolated); the centre of
+pressure from another sample of the frame or averaged over the frame; the centre of mass one frame
+earlier or later, or from unfiltered markers; distance to segment ends or the segment axis; median,
+weighted, root-mean-square, trimmed or off-by-one means; structures defined by any positive sample in
+the frame. The rule is kept as described in METHODS.md.
 
 ### Conventions of this dataset
 
@@ -245,6 +260,6 @@ documented 0.5 m.
 * Type-2 platforms (synthetic tests only), tilted platforms, a non-zero `ORIGIN` parameter.
 * Reconstruction residual and camera mask of floating-point recordings written with DEC floats (not
   decoded; Intel floating-point and integer recordings are).
-* The exact form of the force platform assignment (agreement 98.8 % of force structures, see above).
+* The last detail of the force platform assignment (98.8 % of force structures agree, see above).
 * Signals with gaps in filtered form beyond what the 58 trials contain.
 * The other 272 trials of the dataset. The script runs on as many as are unpacked.

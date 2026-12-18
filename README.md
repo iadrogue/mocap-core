@@ -98,9 +98,9 @@ C3D recordings and, for the same trials, the values its authors exported from th
 | Markers, low-pass 6 Hz | 42,582,615 | 100 % |
 | Analog channels as recorded | 49,850,760 | 100 % |
 | Analog channels, low-pass 25 Hz | 49,850,760 | 100 % |
-| Ground reaction force | 24,925,380 | 99.57 % |
-| Centre of pressure | 24,925,380 | 99.61 % |
-| Free moment | 24,925,380 | 99.11 % |
+| Ground reaction force | 24,925,380 | 100 % |
+| Centre of pressure | 24,925,380 | 100 % |
+| Free moment | 24,925,380 | 100 % |
 
 Segment model and inverse dynamics, 51 trials from nine participants
 (`validation/validate_walking_model.py`); absolute difference from the reference:
@@ -121,10 +121,8 @@ force structures and 97.7 % of contacts above 20 N.
 
 The thigh is the one segment whose definition is not reproduced exactly; see the validation notes.
 
-Where force-platform values differ, they differ by one single-precision step (force at most 2.4e-4 N;
-centre of pressure at most 4.8e-7 m and free moment at most 3.1e-5 N m while the platform carries more
-than 50 N). Near foot contact and toe-off the centre of pressure divides by a force close to zero and
-one step in the force becomes large; see the validation notes.
+Every recorded and computed platform value is identical to the reference, including the centre of
+pressure at near-zero loads.
 
 To repeat the check, download the dataset as described in [validation/README.md](validation/README.md) and run
 

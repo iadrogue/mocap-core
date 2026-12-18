@@ -73,7 +73,9 @@ level platforms; it has not been checked on tilted ones.
 *Type 2*: six channels `Fx Fy Fz` in N and `Mx My Mz` in N mm about the platform origin. Moments are
 multiplied by 0.001 in single precision.
 
-*Type 4*: six channels in volts and a 6 x 6 calibration matrix `C`, stored by row.
+*Type 4*: six channels in volts and a 6 x 6 calibration matrix `C`, stored by row. Each value of `C` is
+first written with 6 significant digits (`"%g"`) and read back in single precision; this matters where a
+file stores a value one step away from the float nearest its decimal.
 
     baseline = mean of each channel over the zero range        (running sum in single precision)
     v        = channels - baseline                             (single precision)

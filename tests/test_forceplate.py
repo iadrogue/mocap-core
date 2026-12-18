@@ -40,3 +40,12 @@ def test_unloaded_samples():
     ch = np.array([[0.0, 0.0, 5.0, 0, 0, 0], [0.0, 0.0, 500.0, 0, 0, 0]])
     force, cop, free = p.compute(ch, min_force=20.0)
     assert np.all(force[0] == 0) and np.isnan(cop[0]).all() and force[1, 2] == 500.0
+
+
+def test_type4_calibration_values_go_through_their_decimal_form():
+    stored = np.float32(-3635.2998)                      # one step away from the float nearest -3635.3
+    assert stored != np.float32(-3635.3)
+    cal = np.eye(6) * 500.0
+    cal[3, 0] = stored
+    plate = ForcePlatform([[1, 1, 0], [-1, 1, 0], [-1, -1, 0], [1, -1, 0]], plate_type=4, cal_matrix=cal)
+    assert plate.cal_matrix[3, 0] == np.float32(-3635.3)
