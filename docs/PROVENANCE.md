@@ -20,6 +20,12 @@ validation script reads a local copy.
   those recordings is in this repository. Every detail kept here has been confirmed on the public
   dataset, and where the public dataset showed a different behaviour (the form of the cut-off
   correction, the type of force platform) the public dataset decided.
+* The rigid-body fit is the published closed form. The private project used a different, software-specific
+  solver; that solver is deliberately not included here.
+* Segment frames: that a frame is obtained by fitting a flat template of the defining points was first
+  seen in the private project. The pelvis template, the lateral-marker-and-radius construction, the thigh
+  case, the residual definition and the angle conventions were worked out on the public dataset, whose
+  model files (plain text, part of the CC0 release) say which markers define each segment.
 * The type-4 force-platform computation, the baseline rule, the height of the platform centre and the
   unloaded threshold were worked out on the public dataset alone.
 

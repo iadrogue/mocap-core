@@ -11,7 +11,7 @@ Data: figshare collection 5897423, all parts under CC0
 | Level 1 - C3D files.zip | 1.07 GB | cf4c7af4ecd8bd2f072d0feee855b53f | yes |
 | Level 3 - MATLAB files.zip | 9.05 GB | 2bddee137dd451708596cd9391fa6b22 | yes (the per-trial exports) |
 | trial_look_up.xlsx | 11 kB | b760c6a0c9a1493c3e42101348034c08 | optional |
-| Level 2 - CMO files.zip | 5.47 GB | 6934a7045a9d563c98813c584773b6c2 | no (binary workspaces, not readable here) |
+| Level 2 - CMO files.zip | 5.47 GB | 6934a7045a9d563c98813c584773b6c2 | only its `model templates` folder (text files, 10 kB each), for the segment model check |
 
 Download with a browser (the file server refuses command-line clients) and unpack both archives into one
 folder. The Level 3 archive is a ZIP64 file; if your `unzip` reports it as corrupt, use Python's `zipfile`
@@ -22,12 +22,14 @@ unpack just a few of them.
 dataset/
   Level 1 - C3D files/p1_c3dfiles/p1_trial1.c3d ...
   Level 3 - MATLAB files/<per-trial exports>/P1exportedfiles/p1export_T01.mat ...
+  model templates/p2modeltemplate.mdh ...        (from the Level 2 archive; optional)
 ```
 
 Then
 
 ```
 python validation/validate_walking.py dataset --min-force -5
+python validation/validate_walking_model.py dataset
 MOCAPCORE_WALKING_DATA=dataset pytest
 ```
 

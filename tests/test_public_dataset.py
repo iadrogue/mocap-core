@@ -26,3 +26,28 @@ def test_first_available_trial_matches_the_reference():
     assert share["ground reaction force (N)"] > 0.99
     assert share["centre of pressure, load > 50 N (m)"] > 0.99
     assert share["free moment, load > 50 N (N m)"] > 0.97
+
+
+def test_segment_model_matches_the_reference():
+    import validate_walking_model as v
+    for template in sorted(glob.glob(os.path.join(DATA, "**", "p*modeltemplate.mdh"), recursive=True)):
+        part = int(os.path.basename(template).split("model")[0][1:])
+        parsed = v.read_template(template)
+        mats = sorted(p for p in glob.glob(os.path.join(DATA, "**", f"p{part}export_T*.mat"), recursive=True)
+                      if not os.path.basename(p).startswith("._"))
+        standing = v.find(DATA, f"p{part}_standing*.c3d")
+        if parsed and mats and standing:
+            break
+    else:
+        pytest.skip("no participant with a model template, a standing recording and an exported trial")
+    from mocapcore import Recording, standing_positions
+    model = v.build_model(standing_positions(Recording(standing)), *parsed)
+    trial = int(os.path.basename(mats[0]).split("_T")[1][:2])
+    t = v.Tally()
+    assert v.check_trial(v.find(DATA, f"p{part}_trial{trial}.c3d"), mats[0], model, parsed[0], t)
+    worst = {k: max(d.max() for d in rows) for k, rows in t.rows.items()}
+    for k in ("pelvis: proximal end (m)", "hip joint centre (m)", "shank: proximal end (m)", "shank: distal end (m)",
+              "foot: proximal end (m)", "foot: distal end (m)"):
+        assert worst[k] < 5e-6, k
+    assert worst["thigh: proximal end (m)"] < 2e-3 and worst["ankle angle (deg)"] < 0.01
+    assert worst["hip angle (deg)"] < 1.0 and worst["knee angle (deg)"] < 1.0

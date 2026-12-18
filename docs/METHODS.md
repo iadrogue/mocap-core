@@ -96,3 +96,81 @@ These are computed in double precision from the single-precision `w` and stored 
 If `min_force` is given, samples whose lab vertical force is not at least `min_force` are unloaded:
 force and free moment are zero and the centre of pressure is missing. The comparison is on the signed
 value.
+
+## 4. Rigid-body pose (`mocapcore.rigid`)
+
+Given the positions `a_j` of a segment's markers in the segment frame (the template) and their measured
+positions `b_j` in one frame of a recording, the pose is the rotation `R` and translation `t` minimising
+`sum |R a_j + t - b_j|^2`. Closed form (Kabsch 1976; Arun, Huang and Blostein 1987; Soderkvist and Wedin
+1993): with both sets centred, `H = sum b_j a_j^T = U S V^T`, `R = U diag(1, 1, det(U V^T)) V^T`,
+`t = mean(b) - R mean(a)`. Markers missing in a frame are left out; with fewer than three the pose is
+missing. The residual reported per frame is the mean distance between measured and fitted markers.
+
+This is computed in double precision. Software that iterates in a different way agrees with it to about
+the single-precision resolution of the result, not bit for bit.
+
+## 5. Segment frames (`mocapcore.segments`)
+
+A segment is calibrated on a standing recording, using the mean position of each marker over the
+recording.
+
+### Limb segments
+
+Each end is given by a joint centre, by a lateral and a medial marker (the end is midway), or by a
+lateral marker and a radius. A preliminary frame has z from the distal to the proximal end centre and x
+along the medial-to-lateral direction of a marker pair, made perpendicular to z. Every defining point is
+described by its distance from the z axis and its position along it; laid flat in the plane y = 0, these
+descriptions form a rigid template (a joint centre sits on the axis). The segment frame is the
+least-squares pose of this template on the points (section 4). The origin is the proximal end and the
+distal end is at (0, 0, -length), the length being the distance between the two end centres.
+
+If the defining points lie in one plane the result is the preliminary frame. If they do not (four
+markers rarely do), the disagreement is shared among them, and the ends move away from the marker
+midpoints by a fraction of a millimetre to a few millimetres.
+
+*Lateral marker and radius.* The end centre is the point in the plane of the other end centre, the
+marker and the medial-lateral direction from which the marker lies exactly `radius` to the lateral side,
+at right angles to the segment axis. The length is then `sqrt(d^2 - radius^2)`, d being the distance from
+the other end to the marker.
+
+*Joint centre with a single lateral marker* (a thigh defined by the hip joint centre and the greater
+trochanter). The marker enters the template like any other. In this case the axial offsets of the marker
+pair at the other end are entered with the opposite sign. That is an empirical choice, explained in
+docs/VALIDATION.md.
+
+For the left side, `mirror=True` reverses x and y so that x points to the subject's right on both sides.
+
+### Pelvis
+
+From the two anterior superior iliac spines (ASIS) and the sacrum: a symmetric template with the spines at
+(+h, 0, 0) and (-h, 0, 0) and the sacrum at (0, -d, 0), where h is half the ASIS distance and d the
+distance from the ASIS midpoint to the sacrum, fitted to the three markers. A sacrum marker that is not
+on the midline therefore turns the frame slightly about the vertical and moves the origin off the ASIS
+midpoint. x right, y forward, z up; segment length h, pointing down.
+
+### Hip joint centre
+
+`davis_hip_centre` gives the regression of Davis et al. (1991) in the pelvis frame above, from leg length
+and ASIS distance:
+
+    C = 0.115 leg - 0.0153        x_dis = 0.1288 leg - 0.04856        theta = 28.4 deg, beta = 18 deg
+    lateral  = ASIS/2 - C sin(theta)
+    forward  = (-x_dis - r_marker) cos(beta) + C cos(theta) sin(beta)
+    upward   = (-x_dis - r_marker) sin(beta) - C cos(theta) cos(beta)
+
+### Tracking
+
+The standing positions of the tracking markers, expressed in the segment frame, are the template; the
+pose in each frame of a movement is its rigid-body fit to the (filtered) markers.
+
+## 6. Joint angles (`mocapcore.angles`)
+
+Cardan angles of the distal segment relative to the proximal one, about x, then y, then z of the moving
+frame: `R_prox^T R_dist = Rx(a) Ry(b) Rz(c)`, so `b = asin(M13)`, `a = atan2(-M23, M33)`,
+`c = atan2(-M12, M11)`. With x to the right, y forward and z up these are flexion-extension,
+abduction-adduction and axial rotation.
+
+Optionally the angles are taken relative to the standing pose: the relative rotation is multiplied on
+the right by the transpose of its standing value, which is the same as re-aligning the distal frame with
+the proximal one in standing. This is the usual way to report ankle angles, because a foot frame built
+from heel and forefoot markers is far from parallel to the shank.

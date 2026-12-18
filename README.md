@@ -7,6 +7,9 @@ Core processing for optical motion-capture recordings, in plain Python:
 | Read | marker trajectories, analog channels and force-platform parameters from a C3D file | `mocapcore.c3d` |
 | Filter | zero-lag Butterworth low-pass with gap handling | `mocapcore.filters` |
 | Force platforms | ground reaction force, centre of pressure and free moment in the lab frame | `mocapcore.forceplate` |
+| Rigid-body pose | least-squares rotation and translation of a marker set | `mocapcore.rigid` |
+| Segments | segment frames from anatomical markers, hip joint centre, tracking | `mocapcore.segments` |
+| Joint angles | Cardan angles between segments | `mocapcore.angles` |
 
 The aim is not only to be correct to within a tolerance, but to give **the same stored numbers** as
 established analysis software does on the same recording. Every step is therefore checked value by value
@@ -37,6 +40,18 @@ for plate, channels in force_platforms(rec):
     force, cop, free_moment = plate.compute(volts, baseline, min_force=20.0)
 ```
 
+A segment, calibrated on a standing recording and tracked through a movement:
+
+```python
+from mocapcore import End, Segment, segment_frame, standing_positions, cardan_xyz
+
+S = standing_positions(Recording("standing.c3d"))
+knee = End(lateral=S["RLEP"], medial=S["RMEP"])
+ankle = End(lateral=S["RLML"], medial=S["RMML"])
+shank = Segment(segment_frame(knee, ankle), {k: S[k] for k in ("RLEP", "RMEP", "RLML", "RMML", "RSH1")})
+R, origin, residual = shank.track({k: lowpass(rec.marker(k), 6.0, rec.rate) for k in shank.names})
+```
+
 All results are float64 arrays holding single-precision values, the precision motion-capture data is
 stored in.
 
@@ -59,6 +74,18 @@ Eight trials from five participants (`validation/validate_walking.py`, details i
 | Centre of pressure | 3,456,000 | 99.55 % |
 | Free moment | 3,456,000 | 99.12 % |
 
+Segment model, eight trials from six participants (`validation/validate_walking_model.py`); absolute
+difference from the reference:
+
+| Quantity | Median | Largest |
+|---|---:|---:|
+| Pelvis, shank and foot ends, hip joint centres | 0.0001 to 0.0004 mm | 0.003 mm |
+| Thigh ends | 0.04 mm | 0.7 mm |
+| Ankle angles | 0.0004 deg | 0.002 deg |
+| Hip and knee angles | 0.005 deg | 0.5 deg |
+
+The thigh is the one segment whose definition is not reproduced exactly; see the validation notes.
+
 Where force-platform values differ, they differ by one single-precision step (force at most 1.2e-4 N;
 centre of pressure at most 1.2e-7 m and free moment at most 1.2e-5 N m while the platform carries more
 than 50 N). Near foot contact and toe-off the centre of pressure divides by a force close to zero and
@@ -76,7 +103,9 @@ python validation/validate_walking.py /path/to/dataset --min-force -5
   same formulas and is covered by synthetic tests only.
 * The reconstruction residual and camera mask of each marker sample are decoded for floating-point C3D
   files only.
-* Not included yet: segment models, joint angles and inverse dynamics.
+* The rigid-body fit is the textbook closed form in double precision: agreement with other software is at
+  the level of single-precision rounding, not bit for bit.
+* Not included yet: segment mass and inertia, velocities, joint moments and powers.
 
 ## Documentation
 
