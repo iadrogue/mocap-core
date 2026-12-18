@@ -225,4 +225,21 @@ Reported joint quantities, as in the reference dataset:
 * joint power: per component, moment times the same component of the relative angular velocity
   (distal minus proximal) in the proximal axes, divided by body mass; the three add up to the joint power.
 
-Which force platform loads which foot at which instant is a separate decision, not part of this library.
+Which platform loads which foot is decided by section 10.
+
+## 10. Force platform assignment (`mocapcore.assignment`)
+
+A *force structure* is a maximal run of marker frames in which a platform's vertical force (at the first
+analog sample of the frame) is positive. Every structure goes, as a whole, to one segment or to none:
+
+    d_s     = mean over the frames of the structure of | cop - cg_s |     (3-D distance, metres)
+    segment = argmin_s d_s,  provided d_s < max_distance  (default 0.5 m)
+
+The candidates are the centres of mass of all segments passed in (in the validation: pelvis, thighs,
+shanks and feet). Frames where the centre of pressure or a centre of mass is missing are left out of the
+mean. Frames at touch-down and toe-off, where the force is a few newtons and the centre of pressure can
+lie metres away, are **not** left out: they can push a clean contact over the limit, and the reference
+software leaves those contacts unassigned too.
+
+`assignment_masks` turns the result into one (frames, platforms) mask per segment. A segment can be
+assigned two platforms at once; its ground reaction is then the sum.

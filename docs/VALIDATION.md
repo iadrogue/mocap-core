@@ -113,9 +113,11 @@ hip moments up to 0.005 and 0.014 N m/kg.
 ## Inverse dynamics
 
 Same eight trials. The model's masses, centres of mass and inertias follow section 7 of METHODS.md, with
-the body mass from each participant's model file. Which platform loads which foot at each instant is read
-from the export (the dataset's software assigns them automatically by a rule not reproduced here); the
-forces themselves are this library's. Absolute differences:
+the body mass from each participant's model file. For this table, which platform loads which foot is read
+from the export (`--export-assignment`), so that only the mechanics are compared; the forces themselves
+are this library's. With this library's own assignment (section 10 of METHODS.md, next section) the
+medians and 95th percentiles are unchanged to two digits, and the largest differences become those of
+the few contacts assigned differently. Absolute differences:
 
 | Quantity | Values | Median | 95 % | Largest |
 |---|---:|---:|---:|---:|
@@ -139,6 +141,35 @@ reproduces the exported forces and moments to about 1e-6 N and N m; the segment 
 Dempster fractions (to 1e-6), and the inertias recovered from the exported rotational energy agree with
 the frustum formulas to the same precision.
 
+### Force platform assignment
+
+The dataset's workspaces store no assignment commands, only the model's `Segment_to_COFP_Distance` of
+0.5 m: the assignment is automatic. What the export shows:
+
+* The assigned frames are always whole force structures (runs of frames with positive vertical force):
+  no structure is partly assigned. At analog rate, a structure assigned from frame a to frame b-1 covers
+  samples 10a+1 to 10b-1, so only frame-level decisions are visible.
+* Per frame, neither the distance from the centre of pressure to a foot nor the force level separates
+  assigned from unassigned frames; some loaded contacts (600 N, 140 frames) are not assigned at all.
+* Per structure, the mean 3-D distance from the centre of pressure to the nearest foot's centre of mass
+  separates them: assigned contacts above 20 N lie at 0.26 to 0.62 m, unassigned ones at 0.66 m or more,
+  driven by touch-down and toe-off frames where the centre of pressure is far off. Using only the
+  first frame, the peak, the median, the horizontal distance, an analog-rate mean, frames on the plate,
+  or the window shifted by one frame at either end all agree less well.
+
+Agreement of the rule with the export, all eight trials:
+
+| | Agree | Of |
+|---|---:|---:|
+| Force structures | 8,232 (98.95 %) | 8,319 |
+| Contacts above 20 N | 812 (97.9 %) | 829 |
+| Platform frames | 109,353 (98.65 %) | 110,846 |
+
+The 17 contacts that differ are assigned in the export but have a mean distance of 0.50 to 0.62 m here;
+no unassigned contact is below 0.66 m. The best single limit on these data would be about 0.51 m rather than
+0.5 m, so some detail is still missing (for instance in how the reference averages). It is left at the
+documented 0.5 m.
+
 ### Conventions of this dataset
 
 * Hip and knee angles are plain Cardan x-y-z angles; ankle angles are relative to the standing pose.
@@ -150,7 +181,7 @@ the frustum formulas to the same precision.
 * Type-2 platforms (synthetic tests only), tilted platforms, a non-zero `ORIGIN` parameter.
 * Reconstruction residual and camera mask of marker samples: the dataset's recordings are stored in
   integer format, for which they are not decoded here.
-* The automatic assignment of force platforms to feet.
+* The exact form of the force platform assignment (agreement 98.95 % of force structures, see above).
 * Pelvis inertia, and quantities the dataset exports but this library does not compute (segment end velocities,
   whole-body centre of mass).
 * Signals with gaps in filtered form beyond what the eight trials contain.

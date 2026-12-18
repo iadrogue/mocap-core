@@ -89,6 +89,10 @@ difference from the reference:
 | Ankle moment | 8e-7 N m/kg | 1.2e-4 N m/kg |
 | Knee and hip moments | 1e-5 to 1e-4 N m/kg | 0.014 N m/kg |
 
+Joint moments here use the export's platform-to-foot assignment. The library's own assignment rule
+(nearest segment centre of mass, averaged over each contact) gives the same assignment for 98.95 % of
+force structures and 97.9 % of contacts above 20 N.
+
 The thigh is the one segment whose definition is not reproduced exactly; see the validation notes.
 
 Where force-platform values differ, they differ by one single-precision step (force at most 1.2e-4 N;
@@ -110,7 +114,8 @@ python validation/validate_walking.py /path/to/dataset --min-force -5
   files only.
 * The rigid-body fit is the textbook closed form in double precision: agreement with other software is at
   the level of single-precision rounding, not bit for bit.
-* Assigning force platforms to feet is left to the user.
+* Force platform assignment by the nearest-centre-of-mass rule; check it, or set it yourself, for
+  contacts that start or end with a noisy centre of pressure.
 * Not included: muscle models, upper body.
 
 ## Documentation

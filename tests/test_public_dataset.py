@@ -28,7 +28,7 @@ def test_first_available_trial_matches_the_reference():
     assert share["free moment, load > 50 N (N m)"] > 0.97
 
 
-def test_segment_model_matches_the_reference():
+def _first_participant():
     import validate_walking_model as v
     for template in sorted(glob.glob(os.path.join(DATA, "**", "p*modeltemplate.mdh"), recursive=True)):
         part = int(os.path.basename(template).split("model")[0][1:])
@@ -43,8 +43,14 @@ def test_segment_model_matches_the_reference():
     from mocapcore import Recording, standing_positions
     model = v.build_model(standing_positions(Recording(standing)), *parsed)
     trial = int(os.path.basename(mats[0]).split("_T")[1][:2])
+    return v, model, parsed, v.find(DATA, f"p{part}_trial{trial}.c3d"), mats[0]
+
+
+def test_segment_model_matches_the_reference():
+    # kinetics with the export's own platform assignment, so that only the mechanics are compared
+    v, model, parsed, c3d, mat = _first_participant()
     t = v.Tally()
-    assert v.check_trial(v.find(DATA, f"p{part}_trial{trial}.c3d"), mats[0], model, parsed[0], t, parsed[2], True)
+    assert v.check_trial(c3d, mat, model, parsed[0], t, parsed[2], True, None, True)
     worst = {k: max(d.max() for d in rows) for k, rows in t.rows.items()}
     for k in ("pelvis: proximal end (m)", "hip joint centre (m)", "shank: proximal end (m)", "shank: distal end (m)",
               "foot: proximal end (m)", "foot: distal end (m)"):
@@ -53,3 +59,11 @@ def test_segment_model_matches_the_reference():
     assert worst["hip angle (deg)"] < 1.0 and worst["knee angle (deg)"] < 1.0
     assert worst["ankle moment (N m/kg)"] < 1e-3 and worst["foot: proximal force (N)"] < 0.05
     assert worst["knee moment (N m/kg)"] < 0.05 and worst["hip moment (N m/kg)"] < 0.05
+
+
+def test_force_assignment_rule_matches_the_reference():
+    v, model, parsed, c3d, mat = _first_participant()
+    a = v.Agreement()
+    assert v.check_trial(c3d, mat, model, parsed[0], v.Tally(), parsed[2], True, a, False)
+    assert a.same / (a.same + a.differ) > 0.97
+    assert a.contacts - a.contacts_differ >= 0.95 * a.contacts

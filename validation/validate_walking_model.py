@@ -23,7 +23,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from mocapcore import (Recording, lowpass, End, Segment, segment_frame, pelvis_frame, davis_hip_centre,
                        standing_positions, to_lab, cardan_xyz, force_platforms, DEMPSTER_MASS_FRACTION,
                        frustum_cg_fraction, frustum_inertia, second_derivative, angular_velocity,
-                       angular_acceleration, BodySegment, newton_euler, ground_wrench, at_frames, resolve, joint_power)
+                       angular_acceleration, BodySegment, newton_euler, ground_wrench, at_frames, resolve, joint_power,
+                       force_structures, assignment_masks)
 
 MARKER_CUTOFF, MARKER_REFLECTED = 6.0, 120
 ANALOG_CUTOFF, ANALOG_REFLECTED, MIN_FORCE = 25.0, 6, -5.0
@@ -108,7 +109,7 @@ EXPORT = {"PV": "rPv", "RTH": "rTh", "RSK": "rSh", "RFT": "rFt", "LTH": "lTh", "
 GROUP = {"PV": "pelvis", "TH": "thigh", "SK": "shank", "FT": "foot"}
 
 
-def check_trial(c3d_path, mat_path, model, hip_right, tally, body_mass=None, kinetics=False):
+def check_trial(c3d_path, mat_path, model, hip_right, tally, body_mass=None, kinetics=False, agreement=None, use_export=False):
     rec = Recording(c3d_path)
     mat = sio.loadmat(mat_path)
     get = lambda k: unwrap(mat[k]).astype(float)
@@ -127,7 +128,7 @@ def check_trial(c3d_path, mat_path, model, hip_right, tally, body_mass=None, kin
     tally.add("hip joint centre (m)", to_lab(R, o, hip_right), get("HHR"))
     tally.add("hip joint centre (m)", to_lab(R, o, hip_right * [-1, 1, 1]), get("HHL"))
     if kinetics:
-        check_kinetics(rec, mat, get, model, pose, body_mass, tally)
+        check_kinetics(rec, mat, get, model, pose, body_mass, tally, agreement, use_export)
     for s in "RL":
         sign = LEFT_ANGLE_SIGNS if s == "L" else 1.0
         for joint, prox, dist, standing in (("hip", "PV", s + "TH", False), ("knee", s + "TH", s + "SK", False), ("ankle", s + "SK", s + "FT", True)):
@@ -154,8 +155,8 @@ def plate_outputs(rec, get):
 
 
 def assignment_from_export(get, foot_prefix, n_plates=2):
-    """Which platforms the dataset's software assigned to a foot, per analog sample (n, n_plates) booleans.
-    The automatic assignment rule is not reproduced here; it is read off the exported foot force."""
+    """Which platforms the dataset's software assigned to a foot, per analog sample (n, n_plates) booleans,
+    read off the exported foot force. Used to check our own assignment, or in its place (--export-assignment)."""
     F = get(foot_prefix + "Force1")
     plates = [get(f"force{p}") for p in range(1, n_plates + 1)]
     on = np.any(F != 0, axis=1) & np.isfinite(F).all(axis=1)
@@ -168,7 +169,21 @@ def assignment_from_export(get, foot_prefix, n_plates=2):
     return out
 
 
-def check_kinetics(rec, mat, get, model, pose, body_mass, tally):
+class Agreement:
+    """Force structures (per platform) on which our assignment and the export's agree."""
+    def __init__(self):
+        self.same, self.differ, self.frames, self.frames_differ = 0, 0, 0, 0
+        self.contacts, self.contacts_differ = 0, 0          # structures with more than 20 N at some frame
+
+    def report(self):
+        n = self.same + self.differ
+        if n:
+            print(f"force structures assigned as in the export: {self.same} of {n} ({100.0 * self.same / n:.2f} %); "
+                  f"of those above 20 N: {self.contacts - self.contacts_differ} of {self.contacts}; "
+                  f"frames inside a differing structure: {self.frames_differ} of {self.frames} platform frames")
+
+
+def check_kinetics(rec, mat, get, model, pose, body_mass, tally, agreement=None, use_export=False):
     fs, ratio = rec.rate, rec.analog_per_frame
     plates = plate_outputs(rec, get)
     kin = {}
@@ -187,14 +202,29 @@ def check_kinetics(rec, mat, get, model, pose, body_mass, tally):
         if en:
             wl = resolve(w, R)
             tally.add(f"{label}: rotational energy (J)", 0.5 * np.sum(seg.body.inertia * wl * wl, axis=1), get(en + "_rotenergy").ravel())
+    # which platform pushes on which segment: our rule, compared with what the export shows
+    framed = [(at_frames(force, ratio)[:, 2], at_frames(cop, ratio)) for force, cop, _ in plates]
+    ours = assignment_masks(framed, {name: kin[name][1] for name in model})
+    export = {s: at_frames(assignment_from_export(get, s.lower() + "Ft", len(plates)), ratio) for s in "RL"}
+    if agreement is not None:
+        for i, (fz, _) in enumerate(framed):
+            for a, b in force_structures(fz):
+                mine = [n for n in model if ours[n][a:b, i].all()]
+                theirs = [s + "FT" for s in "RL" if export[s][a:b, i].all()]
+                agreement.same += mine == theirs
+                agreement.differ += mine != theirs
+                agreement.contacts += fz[a:b].max() > 20
+                agreement.contacts_differ += (fz[a:b].max() > 20) and mine != theirs
+                agreement.frames_differ += (b - a) * (mine != theirs)
+            agreement.frames += len(fz)
     proximal = {}
     for s in "RL":
         F_ground, P_ground, T_ground = np.zeros((rec.n_frames, 3)), np.zeros((rec.n_frames, 3)), np.zeros((rec.n_frames, 3))
-        asg = assignment_from_export(get, s.lower() + "Ft", len(plates))
+        asg = export[s] if use_export else ours[s + "FT"]
         moment_sum = np.zeros((rec.n_frames, 3))
         for i, (force, cop, free) in enumerate(plates):
-            F, P, T = ground_wrench(np.where(asg[:, i:i + 1], force, 0.0), np.where(asg[:, i:i + 1], cop, np.nan), free)
-            F, P, T = at_frames(F, ratio), at_frames(P, ratio), at_frames(T, ratio)
+            F, P, T = ground_wrench(at_frames(force, ratio), at_frames(cop, ratio), at_frames(free, ratio))
+            F, P, T = (np.where(asg[:, i:i + 1], v, 0.0) for v in (F, P, T))
             F_ground += F; moment_sum += np.cross(P, F) + T                     # moment about the lab origin
         below = None
         for name in ("FT", "SK", "TH"):
@@ -228,8 +258,10 @@ def main():
     ap.add_argument("--participants", type=int, nargs="*", default=list(range(1, 11)))
     ap.add_argument("--trials", type=int, nargs="*", default=list(range(1, 34)))
     ap.add_argument("--no-kinetics", action="store_true", help="segment kinematics only")
+    ap.add_argument("--export-assignment", action="store_true",
+                    help="take the platform-to-foot assignment from the export instead of our rule")
     a = ap.parse_args()
-    tally, n = Tally(), 0
+    tally, n, agreement = Tally(), 0, Agreement()
     for p in a.participants:
         template = find(a.dataset, f"p{p}modeltemplate.mdh")
         parsed = read_template(template) if template else None
@@ -248,11 +280,13 @@ def main():
         tally.add("hip offsets: regression - stored (m)", davis_hip_centre(leg, asis), hip_right)
         for t in a.trials:
             c3d_path, mat_path = find(a.dataset, f"p{p}_trial{t}.c3d"), find(a.dataset, f"p{p}export_T{t:02d}.mat")
-            if c3d_path and mat_path and check_trial(c3d_path, mat_path, model, hip_right, tally, body_mass, not a.no_kinetics):
+            if c3d_path and mat_path and check_trial(c3d_path, mat_path, model, hip_right, tally, body_mass,
+                                                             not a.no_kinetics, agreement, a.export_assignment):
                 n += 1
                 print(f"checked participant {p} trial {t}", flush=True)
     print(f"trials checked: {n}")
     tally.report()
+    agreement.report()
 
 
 if __name__ == "__main__":

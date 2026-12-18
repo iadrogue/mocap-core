@@ -32,6 +32,10 @@ validation script reads a local copy.
   arithmetic; that arithmetic is not included, the textbook double-precision formulas are.
 * The type-4 force-platform computation, the baseline rule, the height of the platform centre and the
   unloaded threshold were worked out on the public dataset alone.
+* Force platform assignment: that the nearest segment centre of mass within a distance limit receives the
+  force is how vendors of gait software describe their automatic assignment in public documentation. That
+  the decision is made per run of positive force, with the 3-D distance averaged over the whole run, was
+  established on the public dataset alone.
 
 ## What "validated" means here
 
