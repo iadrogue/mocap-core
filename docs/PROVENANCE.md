@@ -26,6 +26,10 @@ validation script reads a local copy.
   seen in the private project. The pelvis template, the lateral-marker-and-radius construction, the thigh
   case, the residual definition and the angle conventions were worked out on the public dataset, whose
   model files (plain text, part of the CC0 release) say which markers define each segment.
+* Inverse dynamics: masses, the frustum model, the derivative and angular-velocity formulas, where the
+  reaction of the segment below is applied, and the reporting conventions were identified on the public
+  dataset. The private project had used the same frustum model with software-specific single-precision
+  arithmetic; that arithmetic is not included, the textbook double-precision formulas are.
 * The type-4 force-platform computation, the baseline rule, the height of the platform centre and the
   unloaded threshold were worked out on the public dataset alone.
 

@@ -10,6 +10,9 @@ Core processing for optical motion-capture recordings, in plain Python:
 | Rigid-body pose | least-squares rotation and translation of a marker set | `mocapcore.rigid` |
 | Segments | segment frames from anatomical markers, hip joint centre, tracking | `mocapcore.segments` |
 | Joint angles | Cardan angles between segments | `mocapcore.angles` |
+| Segment parameters | mass fractions, frustum centre of mass and inertia | `mocapcore.inertia` |
+| Derivatives | velocities, accelerations, angular velocity from orientations | `mocapcore.derivatives` |
+| Inverse dynamics | Newton-Euler from the ground up; joint moments, forces, powers | `mocapcore.dynamics` |
 
 The aim is not only to be correct to within a tolerance, but to give **the same stored numbers** as
 established analysis software does on the same recording. Every step is therefore checked value by value
@@ -83,6 +86,8 @@ difference from the reference:
 | Thigh ends | 0.04 mm | 0.7 mm |
 | Ankle angles | 0.0004 deg | 0.002 deg |
 | Hip and knee angles | 0.005 deg | 0.5 deg |
+| Ankle moment | 8e-7 N m/kg | 1.2e-4 N m/kg |
+| Knee and hip moments | 1e-5 to 1e-4 N m/kg | 0.014 N m/kg |
 
 The thigh is the one segment whose definition is not reproduced exactly; see the validation notes.
 
@@ -105,7 +110,8 @@ python validation/validate_walking.py /path/to/dataset --min-force -5
   files only.
 * The rigid-body fit is the textbook closed form in double precision: agreement with other software is at
   the level of single-precision rounding, not bit for bit.
-* Not included yet: segment mass and inertia, velocities, joint moments and powers.
+* Assigning force platforms to feet is left to the user.
+* Not included: muscle models, upper body.
 
 ## Documentation
 

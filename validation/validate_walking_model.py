@@ -21,9 +21,12 @@ import scipy.io as sio
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 from mocapcore import (Recording, lowpass, End, Segment, segment_frame, pelvis_frame, davis_hip_centre,
-                       standing_positions, to_lab, cardan_xyz)
+                       standing_positions, to_lab, cardan_xyz, force_platforms, DEMPSTER_MASS_FRACTION,
+                       frustum_cg_fraction, frustum_inertia, second_derivative, angular_velocity,
+                       angular_acceleration, BodySegment, newton_euler, ground_wrench, at_frames, resolve, joint_power)
 
 MARKER_CUTOFF, MARKER_REFLECTED = 6.0, 120
+ANALOG_CUTOFF, ANALOG_REFLECTED, MIN_FORCE = 25.0, 6, -5.0
 LEFT_ANGLE_SIGNS = np.array([1.0, -1.0, -1.0])       # the dataset reports left abduction and rotation negated
 
 
@@ -43,13 +46,14 @@ def read_template(path):
     text = open(path, encoding="latin-1").read()
     hip = [float(v) for v in re.findall(r"/MCS_(?:ML|AP|AXIAL)=([-\d.eE]+)", text)[:3]]
     radius = re.search(r"/METRIC_NAME=RFT_Distal_Radius\s+/METRIC_VALUE=([-\d.eE]+)", text)
-    if len(hip) != 3 or not radius:
+    mass = re.search(r"/METRIC_NAME=Mass\s+/METRIC_VALUE=([-\d.eE]+)", text)
+    if len(hip) != 3 or not radius or not mass:
         return None
-    return np.array(hip), float(radius.group(1))
+    return np.array(hip), float(radius.group(1)), float(mass.group(1))
 
 
-def build_model(S, hip_right, foot_radius):
-    """S: standing marker positions. Returns the segments, their standing frames and the hip offsets."""
+def build_model(S, hip_right, foot_radius, body_mass=None):
+    """S: standing marker positions. Returns the segments; with body_mass, also their inertial properties."""
     pv = pelvis_frame(S["RASI"], S["LASI"], S["SACR"])
     model = {"PV": Segment(pv, {k: S[k] for k in ("RASI", "LASI", "SACR")})}
     for s, sign in (("R", 1.0), ("L", -1.0)):
@@ -64,6 +68,17 @@ def build_model(S, hip_right, foot_radius):
         }
         for name, (frame, names) in frames.items():
             model[s + name] = Segment(frame, {s + k: S[s + k] for k in names})
+        if body_mass is not None:
+            half = lambda a, b: float(np.linalg.norm(S[s + a] - S[s + b])) / 2
+            radii = {"TH": (float(np.linalg.norm(S[s + "GTR"] - hip)), half("LEP", "MEP")),
+                     "SK": (half("LEP", "MEP"), half("LML", "MML")),
+                     "FT": (half("LML", "MML"), foot_radius)}
+            for name, kind in (("TH", "thigh"), ("SK", "shank"), ("FT", "foot")):
+                seg = model[s + name]; rp, rd = radii[name]; m = DEMPSTER_MASS_FRACTION[kind] * body_mass
+                seg.body = BodySegment(m, frustum_inertia(m, rp, rd, seg.length), np.array([0.0, 0.0, -frustum_cg_fraction(rp, rd) * seg.length]))
+    if body_mass is not None:
+        m = DEMPSTER_MASS_FRACTION["pelvis"] * body_mass
+        model["PV"].body = BodySegment(m, np.zeros(3), np.array([0.0, 0.0, -0.5 * model["PV"].length]))
     return model
 
 
@@ -93,7 +108,7 @@ EXPORT = {"PV": "rPv", "RTH": "rTh", "RSK": "rSh", "RFT": "rFt", "LTH": "lTh", "
 GROUP = {"PV": "pelvis", "TH": "thigh", "SK": "shank", "FT": "foot"}
 
 
-def check_trial(c3d_path, mat_path, model, hip_right, tally):
+def check_trial(c3d_path, mat_path, model, hip_right, tally, body_mass=None, kinetics=False):
     rec = Recording(c3d_path)
     mat = sio.loadmat(mat_path)
     get = lambda k: unwrap(mat[k]).astype(float)
@@ -111,6 +126,8 @@ def check_trial(c3d_path, mat_path, model, hip_right, tally):
     R, o, _ = pose["PV"]
     tally.add("hip joint centre (m)", to_lab(R, o, hip_right), get("HHR"))
     tally.add("hip joint centre (m)", to_lab(R, o, hip_right * [-1, 1, 1]), get("HHL"))
+    if kinetics:
+        check_kinetics(rec, mat, get, model, pose, body_mass, tally)
     for s in "RL":
         sign = LEFT_ANGLE_SIGNS if s == "L" else 1.0
         for joint, prox, dist, standing in (("hip", "PV", s + "TH", False), ("knee", s + "TH", s + "SK", False), ("ankle", s + "SK", s + "FT", True)):
@@ -120,11 +137,97 @@ def check_trial(c3d_path, mat_path, model, hip_right, tally):
     return True
 
 
+# names in the export: ends and end forces, centre of mass, angular velocity, rotational energy
+NAMES = {"RFT": ("rFt", "rFt", "rFt", "rft"), "RSK": ("rSh", "rSk", "rSk", "rsk"), "RTH": ("rTh", "rTh", "rTh", "rth"),
+         "LFT": ("lFt", "lFt", "lFt", "lft"), "LSK": ("lSh", "lSk", "lSh", "lsk"), "LTH": ("lTh", "lTh", "lTh", "lth"),
+         "PV": ("rPv", "rPv", "rPv", None)}
+
+
+def plate_outputs(rec, get):
+    """Our force, centre of pressure and free moment of each platform, analog rate (see validate_walking.py)."""
+    zeros, k, out = get("ForcePlatformZeros"), rec.analog_per_frame, []
+    for p, (plate, chan) in enumerate(force_platforms(rec), start=1):
+        filt = lowpass(rec.analog[:, chan], ANALOG_CUTOFF, rec.analog_rate, ANALOG_REFLECTED)
+        z0, z1 = sorted(int(v) for v in zeros[:, p - 1])
+        out.append(plate.compute(filt, plate.baseline(filt, (z0 - 1) * k, z1 * k - 1), MIN_FORCE))
+    return out
+
+
+def assignment_from_export(get, foot_prefix, n_plates=2):
+    """Which platforms the dataset's software assigned to a foot, per analog sample (n, n_plates) booleans.
+    The automatic assignment rule is not reproduced here; it is read off the exported foot force."""
+    F = get(foot_prefix + "Force1")
+    plates = [get(f"force{p}") for p in range(1, n_plates + 1)]
+    on = np.any(F != 0, axis=1) & np.isfinite(F).all(axis=1)
+    out = np.zeros((len(F), n_plates), bool)
+    close = lambda a, b: np.all(np.abs(a - b) <= 1e-6 * np.maximum(1.0, np.abs(b)), axis=1)
+    for i, f in enumerate(plates):
+        out[:, i] = on & close(F, f)
+    both = on & ~out.any(axis=1) & close(F, sum(plates))
+    out[both] = True
+    return out
+
+
+def check_kinetics(rec, mat, get, model, pose, body_mass, tally):
+    fs, ratio = rec.rate, rec.analog_per_frame
+    plates = plate_outputs(rec, get)
+    kin = {}
+    for name, seg in model.items():
+        R, o, _ = pose[name]
+        cg = to_lab(R, o, seg.body.cg_local)
+        w = angular_velocity(R, fs)
+        kin[name] = (R, cg, second_derivative(cg, fs), w, angular_acceleration(w, fs))
+        ends, cgn, angn, en = NAMES[name]
+        g = name[-2:] if name != "PV" else "PV"
+        label = GROUP[g]
+        tally.add(f"{label}: centre of mass (m)", cg, get(cgn + "CGPos"))
+        tally.add(f"{label}: centre of mass acceleration (m/s2)", kin[name][2], get(cgn + "CGAcc"))
+        tally.add(f"{label}: angular velocity (rad/s)", w, get(angn + "AngVel"))
+        tally.add(f"{label}: angular acceleration (rad/s2)", kin[name][4], get(angn + "AngAcc"))
+        if en:
+            wl = resolve(w, R)
+            tally.add(f"{label}: rotational energy (J)", 0.5 * np.sum(seg.body.inertia * wl * wl, axis=1), get(en + "_rotenergy").ravel())
+    proximal = {}
+    for s in "RL":
+        F_ground, P_ground, T_ground = np.zeros((rec.n_frames, 3)), np.zeros((rec.n_frames, 3)), np.zeros((rec.n_frames, 3))
+        asg = assignment_from_export(get, s.lower() + "Ft", len(plates))
+        moment_sum = np.zeros((rec.n_frames, 3))
+        for i, (force, cop, free) in enumerate(plates):
+            F, P, T = ground_wrench(np.where(asg[:, i:i + 1], force, 0.0), np.where(asg[:, i:i + 1], cop, np.nan), free)
+            F, P, T = at_frames(F, ratio), at_frames(P, ratio), at_frames(T, ratio)
+            F_ground += F; moment_sum += np.cross(P, F) + T                     # moment about the lab origin
+        below = None
+        for name in ("FT", "SK", "TH"):
+            seg = model[s + name]; R, cg, acc, w, al = kin[s + name]
+            P = pose[s + name][1]
+            if below is None:
+                # the ground wrench, expressed as a force at the centre of mass plus a couple
+                Fd, Md, Pd = F_ground, moment_sum - np.cross(cg, F_ground), cg
+            else:
+                Fb, Mb, Pb = below
+                Fd, Md, Pd = -Fb, -Mb, Pb
+            Fp, Mp = newton_euler(seg.body, R, cg, acc, w, al, P, Fd, Md, Pd)
+            ends = NAMES[s + name][0]
+            tally.add(f"{GROUP[name]}: proximal force (N)", Fp, get(ends + "ProxEndForce"))
+            tally.add(f"{GROUP[name]}: proximal moment (N m)", Mp, get(ends + "ProxEndTorque"))
+            proximal[s + name] = (Fp, Mp, P)
+            below = (Fp, Mp, P)
+        sign = LEFT_ANGLE_SIGNS if s == "L" else 1.0
+        for joint, dist, prox in (("ankle", s + "FT", s + "SK"), ("knee", s + "SK", s + "TH"), ("hip", s + "TH", "PV")):
+            Fp, Mp, _ = proximal[dist]; Rp = kin[prox][0]
+            m_local = resolve(Mp, Rp) / body_mass
+            j = f"{s.lower()}_{joint[:3]}"
+            tally.add(f"{joint} moment (N m/kg)", m_local * sign, get(j + "_moment"))
+            tally.add(f"{joint} power (W/kg)", joint_power(m_local, kin[dist][3], kin[prox][3], Rp), get(j + "_power"))
+            tally.add(f"{joint} force (N/kg)", resolve(Fp, Rp) / body_mass, get(j + "_force_loc"))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dataset")
     ap.add_argument("--participants", type=int, nargs="*", default=list(range(1, 11)))
     ap.add_argument("--trials", type=int, nargs="*", default=list(range(1, 34)))
+    ap.add_argument("--no-kinetics", action="store_true", help="segment kinematics only")
     a = ap.parse_args()
     tally, n = Tally(), 0
     for p in a.participants:
@@ -135,9 +238,9 @@ def main():
             if any(find(a.dataset, f"p{p}export_T{t:02d}.mat") for t in a.trials):
                 print(f"participant {p}: no usable model template or standing recording, skipped")
             continue
-        hip_right, foot_radius = parsed
+        hip_right, foot_radius, body_mass = parsed
         S = standing_positions(Recording(standing))
-        model = build_model(S, hip_right, foot_radius)
+        model = build_model(S, hip_right, foot_radius, body_mass)
         # consistency of the stored hip offsets with the published regression: the leg length that gives
         # the stored lateral offset must also give the other two
         asis = float(np.linalg.norm(S["RASI"] - S["LASI"]))
@@ -145,7 +248,7 @@ def main():
         tally.add("hip offsets: regression - stored (m)", davis_hip_centre(leg, asis), hip_right)
         for t in a.trials:
             c3d_path, mat_path = find(a.dataset, f"p{p}_trial{t}.c3d"), find(a.dataset, f"p{p}export_T{t:02d}.mat")
-            if c3d_path and mat_path and check_trial(c3d_path, mat_path, model, hip_right, tally):
+            if c3d_path and mat_path and check_trial(c3d_path, mat_path, model, hip_right, tally, body_mass, not a.no_kinetics):
                 n += 1
                 print(f"checked participant {p} trial {t}", flush=True)
     print(f"trials checked: {n}")

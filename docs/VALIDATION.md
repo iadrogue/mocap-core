@@ -92,13 +92,52 @@ derives it from the lateral offset and tests the other two.
 
 ### Thigh
 
-The thigh is the one segment not reproduced to rounding. Its proximal end has a joint centre and a single
-lateral marker, a combination for which the reference rule could not be identified. Two forms were
-compared on four legs: entering the epicondyle pair in the template as measured gives thigh ends within
-0.3 to 2 mm of the reference; entering its axial offsets with the opposite sign gives 0.02 to 0.7 mm. The
-library uses the second form because it is closer, not because it is understood. The difference grows
-with the distance of the trochanter marker from the plane of the other three points. Hip and knee angles
-inherit it (up to 0.16 and 0.54 degrees).
+The thigh is the one segment not reproduced to rounding: its proximal end has a joint centre and a single
+lateral marker, a combination whose reference rule could not be identified. What is established, on ten
+legs:
+
+* its length is the distance from the hip joint centre to the knee midpoint, and its radii (from the
+  inertial properties) are the hip-centre-to-trochanter distance and half the knee width;
+* its frame is a least-squares fit of a flat template: in the exported frame the four defining points lie
+  alternately above and below the frontal plane by the same amount, the signature of such a fit;
+* the exact template keeps the trochanter at its true distance from the hip centre and the knee pair
+  symmetric about the axis, but the trochanter's axial position and the pair's tilt differ from their
+  values measured along the hip-knee axis by up to 1.8 mm; no single axis direction, iteration, virtual
+  medial point or least-squares plane reproduces them.
+
+The library enters the knee pair with its axial offsets reversed, which is closest (thigh ends 0.02 to
+0.7 mm from the reference; the unreversed form gives 0.3 to 2 mm). Everything computed in thigh axes
+inherits the difference: hip and knee angles up to 0.5 degrees, knee joint force up to 0.08 N/kg, knee and
+hip moments up to 0.005 and 0.014 N m/kg.
+
+## Inverse dynamics
+
+Same eight trials. The model's masses, centres of mass and inertias follow section 7 of METHODS.md, with
+the body mass from each participant's model file. Which platform loads which foot at each instant is read
+from the export (the dataset's software assigns them automatically by a rule not reproduced here); the
+forces themselves are this library's. Absolute differences:
+
+| Quantity | Values | Median | 95 % | Largest |
+|---|---:|---:|---:|---:|
+| Centre of mass, pelvis / shank / foot (m) | 831,345 | 2e-7 | 1e-6 | 3e-6 |
+| Centre of mass acceleration, pelvis / shank / foot (m/s2) | 830,985 | 2e-4 | 1.4e-3 | 8e-3 |
+| Angular velocity, pelvis / shank / foot (rad/s) | 831,105 | 6e-7 | 4e-6 | 9e-4 |
+| Rotational energy, shank / foot (J) | 221,628 | 1e-7 | 2e-6 | 1e-5 |
+| Ankle: force at the foot (N) | 332,346 | 1.4e-4 | 1.5e-3 | 9e-3 |
+| Ankle moment (N m/kg) | 332,346 | 8e-7 | 1.3e-5 | 1.2e-4 |
+| Ankle power (W/kg) | 332,346 | 4e-7 | 1.2e-5 | 4e-4 |
+| Knee: force at the shank (N) | 332,346 | 8e-4 | 5e-3 | 0.025 |
+| Knee moment (N m/kg) | 332,346 | 1.4e-5 | 3.6e-4 | 5e-3 |
+| Hip moment (N m/kg) | 332,346 | 9e-5 | 1.7e-3 | 0.014 |
+
+Accelerations are second differences of positions: a difference of 1e-7 m in position becomes up to
+1.4e-3 m/s2 at 120 Hz, which is the size seen here; forces and moments follow from them. Knee and hip
+values carry the thigh difference described above.
+
+Checked separately with the exported kinematics as input, each equation of section 9 of METHODS.md
+reproduces the exported forces and moments to about 1e-6 N and N m; the segment masses are exactly the
+Dempster fractions (to 1e-6), and the inertias recovered from the exported rotational energy agree with
+the frustum formulas to the same precision.
 
 ### Conventions of this dataset
 
@@ -111,6 +150,8 @@ inherit it (up to 0.16 and 0.54 degrees).
 * Type-2 platforms (synthetic tests only), tilted platforms, a non-zero `ORIGIN` parameter.
 * Reconstruction residual and camera mask of marker samples: the dataset's recordings are stored in
   integer format, for which they are not decoded here.
-* Segment centres of mass, velocities, joint moments and powers (exported in the dataset, not computed here yet).
+* The automatic assignment of force platforms to feet.
+* Pelvis inertia, and quantities the dataset exports but this library does not compute (segment end velocities,
+  whole-body centre of mass).
 * Signals with gaps in filtered form beyond what the eight trials contain.
 * The other 322 trials of the dataset. The script runs on as many as are unpacked.

@@ -174,3 +174,55 @@ Optionally the angles are taken relative to the standing pose: the relative rota
 the right by the transpose of its standing value, which is the same as re-aligning the distal frame with
 the proximal one in standing. This is the usual way to report ankle angles, because a foot frame built
 from heel and forefoot markers is far from parallel to the shank.
+
+## 7. Body segment parameters (`mocapcore.inertia`)
+
+*Mass*: a fixed fraction of body mass (Dempster 1955, as tabulated by Winter): foot 0.0145, shank 0.0465,
+thigh 0.100, pelvis 0.142.
+
+*Shape*: a limb segment is a uniform frustum of a cone (Hanavan 1964) between its two end radii. With
+`x = r_distal / r_proximal`:
+
+    centre of mass, from the proximal end:  L (1 + 2x + 3x^2) / (4 (1 + x + x^2))
+    axial moment of inertia:               Izz = 3 m / 10 * r_p^2 (1 + x + x^2 + x^3 + x^4) / (1 + x + x^2)
+    transverse, about the centre of mass:   Ixx = Iyy = Izz / 2 + 3 m L^2 (1 + 4x + 10x^2 + 4x^3 + x^4) / (80 (1 + x + x^2)^2)
+
+The radius at an end is half the distance between its lateral and medial markers; for an end given by a
+joint centre and one lateral marker, the distance from the joint centre to that marker; for an end given
+by a lateral marker and a radius, that radius. The pelvis is treated as a point mass at half its length in
+the walking validation (it is not needed for the lower-limb joint moments).
+
+## 8. Derivatives (`mocapcore.derivatives`)
+
+    velocity        v[i] = (x[i+1] - x[i-1]) / (2h)
+    acceleration    a[i] = (x[i+1] - 2 x[i] + x[i-1]) / h^2
+    angular velocity, lab frame:  the rotation R[i+1] R[i-1]^T as axis x angle, divided by 2h
+    angular acceleration:         central difference of the angular velocity
+
+The rotation-vector form of the angular velocity is exact for a constant rotation rate; the more common
+`dR/dt R^T` with differenced matrix entries is not (it differs by about 1e-4 relative at walking speeds).
+
+## 9. Inverse dynamics (`mocapcore.dynamics`)
+
+For each segment, starting from the foot, with lab-frame vectors and the proximal force and moment being
+what the segment above exerts on this one:
+
+    F_prox = m (a_cg - g) - F_dist
+    M_prox = R (I alpha' + omega' x I omega') - M_dist - (p_dist - cg) x F_dist - (p_prox - cg) x F_prox
+
+where ' marks vectors in the segment axes and g = (0, 0, -9.81) m/s^2. At the foot the distal load is the
+ground reaction force at the centre of pressure with the free moment, taken at the first analog sample of
+each marker frame. For the shank and the thigh it is the opposite of the force and moment at the proximal
+end of the segment below, applied at **that segment's proximal end**: the two segments are tracked
+independently, so the ankle of the foot and the ankle of the shank are not the same point, and the
+choice matters (up to several N m).
+
+Reported joint quantities, as in the reference dataset:
+
+* joint moment: the proximal moment of the distal segment, expressed in the axes of the proximal segment,
+  divided by body mass (N m/kg);
+* joint force: the proximal force of the distal segment, likewise, divided by body mass (N/kg);
+* joint power: per component, moment times the same component of the relative angular velocity
+  (distal minus proximal) in the proximal axes, divided by body mass; the three add up to the joint power.
+
+Which force platform loads which foot at which instant is a separate decision, not part of this library.
