@@ -194,8 +194,9 @@ thigh 0.100, pelvis 0.142.
 
 The radius at an end is half the distance between its lateral and medial markers; for an end given by a
 joint centre and one lateral marker, the distance from the joint centre to that marker; for an end given
-by a lateral marker and a radius, that radius. The pelvis is treated as a point mass at half its length in
-the walking validation (it is not needed for the lower-limb joint moments).
+by a lateral marker and a radius, that radius. The pelvis is a cylinder whose radius and length both equal
+the pelvis length h (half the distance between the spines): `frustum_inertia(m, h, h, h)`, that is
+Izz = m h^2 / 2 and Ixx = Iyy = m h^2 / 3, with the centre of mass at h / 2.
 
 ## 8. Derivatives (`mocapcore.derivatives`)
 
@@ -221,6 +222,10 @@ each marker frame. For the shank and the thigh it is the opposite of the force a
 end of the segment below, applied at **that segment's proximal end**: the two segments are tracked
 independently, so the ankle of the foot and the ankle of the shank are not the same point, and the
 choice matters (up to several N m).
+
+The pelvis carries both thighs: the opposites of the two thighs' proximal forces and moments, applied
+at the thighs' proximal ends, are combined into one force and moment about the pelvis centre of mass,
+and the equations give the load at the pelvis's own proximal end (what the trunk would have to supply).
 
 Reported joint quantities, as in the reference dataset:
 

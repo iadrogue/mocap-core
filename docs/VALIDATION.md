@@ -140,6 +140,10 @@ the few contacts assigned differently. Absolute differences:
 | Shank centre of mass from the ankle, shank axes (m) | 332,538 | 3e-7 | 1.3e-6 | 4e-6 |
 | Whole-body centre of mass (m) | 166,269 | 1.2e-5 | 1.2e-4 | 1.8e-4 |
 
+The pelvis's proximal force and moment, with the pelvis as a cylinder of radius and length h (section 7
+of METHODS.md): fed the exported thigh loads and pelvis kinematics, they agree on all eight trials to
+2e-4 N and 3e-5 N m; with this library's own chain they inherit the thigh difference (0.3 N, 0.12 N m).
+
 Rows that involve the thigh (whole-body centre of mass, knee angular velocity through the thigh's
 angular velocity; also thigh and hip rows not listed: hip angular velocity up to 0.7 deg/s, thigh and
 pelvis centre of mass from the joint below up to 0.6 mm) carry the thigh difference. Fed the exported
@@ -195,6 +199,5 @@ documented 0.5 m.
 * Reconstruction residual and camera mask of floating-point recordings written with DEC floats (not
   decoded; Intel floating-point and integer recordings are).
 * The exact form of the force platform assignment (agreement 98.95 % of force structures, see above).
-* Pelvis inertia (the dataset exports nothing that depends on it).
 * Signals with gaps in filtered form beyond what the eight trials contain.
 * The other 322 trials of the dataset. The script runs on as many as are unpacked.

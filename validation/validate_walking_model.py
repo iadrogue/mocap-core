@@ -80,7 +80,8 @@ def build_model(S, hip_right, foot_radius, body_mass=None):
                 seg.body = BodySegment(m, frustum_inertia(m, rp, rd, seg.length), np.array([0.0, 0.0, -frustum_cg_fraction(rp, rd) * seg.length]))
     if body_mass is not None:
         m = DEMPSTER_MASS_FRACTION["pelvis"] * body_mass
-        model["PV"].body = BodySegment(m, np.zeros(3), np.array([0.0, 0.0, -0.5 * model["PV"].length]))
+        h = model["PV"].length                     # a cylinder of radius and length h (half the spine distance)
+        model["PV"].body = BodySegment(m, frustum_inertia(m, h, h, h), np.array([0.0, 0.0, -0.5 * h]))
     return model
 
 
@@ -266,6 +267,16 @@ def check_kinetics(rec, mat, get, model, pose, body_mass, tally, agreement=None,
             tally.add(f"{joint} force (N/kg)", resolve(Fp, Rp) / body_mass, get(j + "_force_loc"))
             tally.add(f"{joint} angular velocity (deg/s)",
                       np.degrees(joint_angular_velocity(kin[prox][3], kin[dist][3], kin[dist][0])) * sign, get(j + "_vel"))
+
+    # the pelvis carries both thighs: their proximal loads, reversed, combined about the pelvis centre of mass
+    R, cg, acc, w, al = kin["PV"]
+    Fd, Md = np.zeros_like(cg), np.zeros_like(cg)
+    for s in "RL":
+        Fp, Mp, P = proximal[s + "TH"]
+        Fd -= Fp; Md += -Mp + np.cross(P - cg, -Fp)
+    Fp, Mp = newton_euler(model["PV"].body, R, cg, acc, w, al, pose["PV"][1], Fd, Md, cg)
+    tally.add("pelvis: proximal force (N)", Fp, get("rPvProxEndForce"))
+    tally.add("pelvis: proximal moment (N m)", Mp, get("rPvProxEndTorque"))
 
 
 def main():
