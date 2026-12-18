@@ -20,12 +20,9 @@ import numpy as np
 import scipy.io as sio
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
-from mocapcore import (Recording, lowpass, End, Segment, segment_frame, pelvis_frame, davis_hip_centre,
-                       standing_positions, to_lab, cardan_xyz, force_platforms, DEMPSTER_MASS_FRACTION,
-                       frustum_cg_fraction, frustum_inertia, second_derivative, angular_velocity,
-                       angular_acceleration, BodySegment, newton_euler, ground_wrench, at_frames, resolve, joint_power,
-                       force_structures, assignment_masks, first_derivative, joint_angular_velocity,
-                       centre_of_mass, to_segment_frame)
+from mocapcore import (Recording, lowpass, standing_positions, to_lab, to_segment_frame, force_platforms, davis_hip_centre,
+                       first_derivative, resolve, at_frames, force_structures, assignment_masks,
+                       LowerBodyModel, ground_on_feet)
 
 MARKER_CUTOFF, MARKER_REFLECTED = 6.0, 120
 ANALOG_CUTOFF, ANALOG_REFLECTED, MIN_FORCE = 25.0, 6, -5.0
@@ -54,35 +51,14 @@ def read_template(path):
     return np.array(hip), float(radius.group(1)), float(mass.group(1))
 
 
+def make_model(S, hip_right, foot_radius, body_mass=None):
+    """The library's lower-body model, calibrated on standing positions S."""
+    return LowerBodyModel(S, hip_right, foot_radius, body_mass)
+
+
 def build_model(S, hip_right, foot_radius, body_mass=None):
-    """S: standing marker positions. Returns the segments; with body_mass, also their inertial properties."""
-    pv = pelvis_frame(S["RASI"], S["LASI"], S["SACR"])
-    model = {"PV": Segment(pv, {k: S[k] for k in ("RASI", "LASI", "SACR")})}
-    for s, sign in (("R", 1.0), ("L", -1.0)):
-        hip = pv.origin + pv.R @ (hip_right * [sign, 1, 1])
-        knee = End(lateral=S[s + "LEP"], medial=S[s + "MEP"])
-        ankle = End(lateral=S[s + "LML"], medial=S[s + "MML"])
-        left = s == "L"
-        frames = {
-            "TH": (segment_frame(End(joint=hip, lateral=S[s + "GTR"]), knee, mirror=left), ("GTR", "LEP", "MEP", "TH1", "TH2", "TH3")),
-            "SK": (segment_frame(knee, ankle, mirror=left), ("LEP", "LML", "MEP", "MML", "SH1", "SH2", "SH3")),
-            "FT": (segment_frame(ankle, End(lateral=S[s + "5TH"], radius=foot_radius), mirror=left), ("5TH", "CAL", "LML", "MML")),
-        }
-        for name, (frame, names) in frames.items():
-            model[s + name] = Segment(frame, {s + k: S[s + k] for k in names})
-        if body_mass is not None:
-            half = lambda a, b: float(np.linalg.norm(S[s + a] - S[s + b])) / 2
-            radii = {"TH": (float(np.linalg.norm(S[s + "GTR"] - hip)), half("LEP", "MEP")),
-                     "SK": (half("LEP", "MEP"), half("LML", "MML")),
-                     "FT": (half("LML", "MML"), foot_radius)}
-            for name, kind in (("TH", "thigh"), ("SK", "shank"), ("FT", "foot")):
-                seg = model[s + name]; rp, rd = radii[name]; m = DEMPSTER_MASS_FRACTION[kind] * body_mass
-                seg.body = BodySegment(m, frustum_inertia(m, rp, rd, seg.length), np.array([0.0, 0.0, -frustum_cg_fraction(rp, rd) * seg.length]))
-    if body_mass is not None:
-        m = DEMPSTER_MASS_FRACTION["pelvis"] * body_mass
-        h = model["PV"].length                     # a cylinder of radius and length h (half the spine distance)
-        model["PV"].body = BodySegment(m, frustum_inertia(m, h, h, h), np.array([0.0, 0.0, -0.5 * h]))
-    return model
+    """The model's segments as a dict (kept for older research scripts)."""
+    return make_model(S, hip_right, foot_radius, body_mass).segments
 
 
 class Tally:
@@ -112,31 +88,31 @@ GROUP = {"PV": "pelvis", "TH": "thigh", "SK": "shank", "FT": "foot"}
 
 
 def check_trial(c3d_path, mat_path, model, hip_right, tally, body_mass=None, kinetics=False, agreement=None, use_export=False):
+    """model: a LowerBodyModel (or, for older callers, its segments dict with hip_right and body_mass)."""
+    if isinstance(model, dict):
+        raise TypeError("pass the LowerBodyModel from make_model()")
     rec = Recording(c3d_path)
     mat = sio.loadmat(mat_path)
     get = lambda k: unwrap(mat[k]).astype(float)
-    needed = sorted({k for seg in model.values() for k in seg.names})
-    if any(k not in rec.labels for k in needed):
+    if any(k not in rec.labels for k in model.marker_names):
         return False
-    markers = {k: lowpass(rec.marker(k), MARKER_CUTOFF, rec.rate, MARKER_REFLECTED) for k in needed}
-    pose = {name: seg.track(markers) for name, seg in model.items()}
-    for name, seg in model.items():
+    markers = {k: lowpass(rec.marker(k), MARKER_CUTOFF, rec.rate, MARKER_REFLECTED) for k in model.marker_names}
+    pose = model.track(markers)
+    for name, seg in model.segments.items():
         R, o, res = pose[name]
         g = GROUP[name[-2:]]
         tally.add(f"{g}: proximal end (m)", o, get(EXPORT[name] + "ProxEndPos"))
         tally.add(f"{g}: distal end (m)", to_lab(R, o, [0, 0, -seg.length]), get(EXPORT[name] + "DistEndPos"))
         tally.add(f"{g}: tracking residual (m)", res, get(EXPORT[name] + "SegResidual").ravel()[:len(res)])
-    R, o, _ = pose["PV"]
-    tally.add("hip joint centre (m)", to_lab(R, o, hip_right), get("HHR"))
-    tally.add("hip joint centre (m)", to_lab(R, o, hip_right * [-1, 1, 1]), get("HHL"))
+    hips = model.hip_centres(pose)
+    tally.add("hip joint centre (m)", hips["R"], get("HHR"))
+    tally.add("hip joint centre (m)", hips["L"], get("HHL"))
     if kinetics:
-        check_kinetics(rec, mat, get, model, pose, body_mass, tally, agreement, use_export)
-    for s in "RL":
+        check_kinetics(rec, mat, get, model, pose, tally, agreement, use_export)
+    for key, ang in model.joint_angles(pose).items():
+        s, joint = key.split()
         sign = LEFT_ANGLE_SIGNS if s == "L" else 1.0
-        for joint, prox, dist, standing in (("hip", "PV", s + "TH", False), ("knee", s + "TH", s + "SK", False), ("ankle", s + "SK", s + "FT", True)):
-            extra = (model[prox].frame.R, model[dist].frame.R) if standing else ()
-            ang = cardan_xyz(pose[prox][0], pose[dist][0], *extra) * sign
-            tally.add(f"{joint} angle (deg)", ang, get(f"{s.lower()}_{joint[:3]}_angle")[:, :3], wrap=True)
+        tally.add(f"{joint} angle (deg)", ang * sign, get(f"{s.lower()}_{joint[:3]}_angle")[:, :3], wrap=True)
     return True
 
 
@@ -185,46 +161,42 @@ class Agreement:
                   f"frames inside a differing structure: {self.frames_differ} of {self.frames} platform frames")
 
 
-def check_kinetics(rec, mat, get, model, pose, body_mass, tally, agreement=None, use_export=False):
+def check_kinetics(rec, mat, get, model, pose, tally, agreement=None, use_export=False):
     fs, ratio = rec.rate, rec.analog_per_frame
-    plates = plate_outputs(rec, get)
-    kin = {}
-    for name, seg in model.items():
-        R, o, _ = pose[name]
-        cg = to_lab(R, o, seg.body.cg_local)
-        w = angular_velocity(R, fs)
-        kin[name] = (R, cg, second_derivative(cg, fs), w, angular_acceleration(w, fs))
+    segs = model.segments
+    kin = model.kinematics(pose, fs)
+    for name, seg in segs.items():
+        k = kin[name]; R, o, _ = pose[name]
         ends, cgn, angn, en = NAMES[name]
-        g = name[-2:] if name != "PV" else "PV"
-        label = GROUP[g]
-        tally.add(f"{label}: centre of mass (m)", cg, get(cgn + "CGPos"))
-        tally.add(f"{label}: centre of mass acceleration (m/s2)", kin[name][2], get(cgn + "CGAcc"))
-        tally.add(f"{label}: angular velocity (rad/s)", w, get(angn + "AngVel"))
-        tally.add(f"{label}: angular acceleration (rad/s2)", kin[name][4], get(angn + "AngAcc"))
-        tally.add(f"{label}: centre of mass velocity (m/s)", first_derivative(cg, fs), get(cgn + "CGVel"))
+        label = GROUP[name[-2:] if name != "PV" else "PV"]
+        tally.add(f"{label}: centre of mass (m)", k.cg, get(cgn + "CGPos"))
+        tally.add(f"{label}: centre of mass acceleration (m/s2)", k.cg_acc, get(cgn + "CGAcc"))
+        tally.add(f"{label}: angular velocity (rad/s)", k.omega, get(angn + "AngVel"))
+        tally.add(f"{label}: angular acceleration (rad/s2)", k.alpha, get(angn + "AngAcc"))
+        tally.add(f"{label}: centre of mass velocity (m/s)", first_derivative(k.cg, fs), get(cgn + "CGVel"))
         tally.add(f"{label}: end velocity (m/s)", first_derivative(o, fs), get(ends + "ProxEndVel"))
         if name != "PV":
             tally.add(f"{label}: end velocity (m/s)", first_derivative(to_lab(R, o, [0, 0, -seg.length]), fs), get(ends + "DistEndVel"))
         if en:
-            wl = resolve(w, R)
+            wl = resolve(k.omega, R)
             tally.add(f"{label}: rotational energy (J)", 0.5 * np.sum(seg.body.inertia * wl * wl, axis=1), get(en + "_rotenergy").ravel())
-    tally.add("whole-body centre of mass (m)", centre_of_mass([seg.body.mass for seg in model.values()],
-                                                             [kin[n][1] for n in model]), get("centerofmass"))
+    tally.add("whole-body centre of mass (m)", model.centre_of_mass(kin), get("centerofmass"))
     # a segment's centre of mass relative to the joint below it (the next segment's proximal end), in its own axes
     for s in "RL":
         for seg_name, below, key in (("PV", s + "TH", f"rpv_wrt_{s.lower()}hip"), (s + "TH", s + "SK", f"{s.lower()}th_wrt_{s.lower()}kne"),
                                      (s + "SK", s + "FT", f"{s.lower()}sk_wrt_{s.lower()}ank")):
-            g = seg_name[-2:] if seg_name != "PV" else "PV"
-            tally.add(f"{GROUP[g]}: centre of mass from the joint below (m)",
-                      to_segment_frame(kin[seg_name][0], pose[below][1], kin[seg_name][1]), get(key))
-    # which platform pushes on which segment: our rule, compared with what the export shows
-    framed = [(at_frames(force, ratio)[:, 2], at_frames(cop, ratio)) for force, cop, _ in plates]
-    ours = assignment_masks(framed, {name: kin[name][1] for name in model})
+            label = GROUP[seg_name[-2:] if seg_name != "PV" else "PV"]
+            tally.add(f"{label}: centre of mass from the joint below (m)",
+                      to_segment_frame(kin[seg_name].R, pose[below][1], kin[seg_name].cg), get(key))
+    # ground reaction per platform at the marker frames, and which platform pushes on which segment
+    plates = [tuple(at_frames(v, ratio) for v in out) for out in plate_outputs(rec, get)]
+    ours = assignment_masks([(f[:, 2], c) for f, c, _ in plates], {name: kin[name].cg for name in segs})
     export = {s: at_frames(assignment_from_export(get, s.lower() + "Ft", len(plates)), ratio) for s in "RL"}
     if agreement is not None:
-        for i, (fz, _) in enumerate(framed):
+        for i, (f, _, _) in enumerate(plates):
+            fz = f[:, 2]
             for a, b in force_structures(fz):
-                mine = [n for n in model if ours[n][a:b, i].all()]
+                mine = [n for n in segs if ours[n][a:b, i].all()]
                 theirs = [s + "FT" for s in "RL" if export[s][a:b, i].all()]
                 agreement.same += mine == theirs
                 agreement.differ += mine != theirs
@@ -232,51 +204,20 @@ def check_kinetics(rec, mat, get, model, pose, body_mass, tally, agreement=None,
                 agreement.contacts_differ += (fz[a:b].max() > 20) and mine != theirs
                 agreement.frames_differ += (b - a) * (mine != theirs)
             agreement.frames += len(fz)
-    proximal = {}
-    for s in "RL":
-        F_ground, P_ground, T_ground = np.zeros((rec.n_frames, 3)), np.zeros((rec.n_frames, 3)), np.zeros((rec.n_frames, 3))
-        asg = export[s] if use_export else ours[s + "FT"]
-        moment_sum = np.zeros((rec.n_frames, 3))
-        for i, (force, cop, free) in enumerate(plates):
-            F, P, T = ground_wrench(at_frames(force, ratio), at_frames(cop, ratio), at_frames(free, ratio))
-            F, P, T = (np.where(asg[:, i:i + 1], v, 0.0) for v in (F, P, T))
-            F_ground += F; moment_sum += np.cross(P, F) + T                     # moment about the lab origin
-        below = None
-        for name in ("FT", "SK", "TH"):
-            seg = model[s + name]; R, cg, acc, w, al = kin[s + name]
-            P = pose[s + name][1]
-            if below is None:
-                # the ground wrench, expressed as a force at the centre of mass plus a couple
-                Fd, Md, Pd = F_ground, moment_sum - np.cross(cg, F_ground), cg
-            else:
-                Fb, Mb, Pb = below
-                Fd, Md, Pd = -Fb, -Mb, Pb
-            Fp, Mp = newton_euler(seg.body, R, cg, acc, w, al, P, Fd, Md, Pd)
-            ends = NAMES[s + name][0]
-            tally.add(f"{GROUP[name]}: proximal force (N)", Fp, get(ends + "ProxEndForce"))
-            tally.add(f"{GROUP[name]}: proximal moment (N m)", Mp, get(ends + "ProxEndTorque"))
-            proximal[s + name] = (Fp, Mp, P)
-            below = (Fp, Mp, P)
+    masks = {s: export[s] if use_export else ours[s + "FT"] for s in "RL"}
+    loads = model.inverse_dynamics(pose, kin, ground_on_feet(plates, masks))
+    for name, (Fp, Mp, _) in loads.items():
+        label = GROUP[name[-2:] if name != "PV" else "PV"]
+        tally.add(f"{label}: proximal force (N)", Fp, get(NAMES[name][0] + "ProxEndForce"))
+        tally.add(f"{label}: proximal moment (N m)", Mp, get(NAMES[name][0] + "ProxEndTorque"))
+    for key, q in model.joint_loads(pose, kin, loads).items():
+        s, joint = key.split()
         sign = LEFT_ANGLE_SIGNS if s == "L" else 1.0
-        for joint, dist, prox in (("ankle", s + "FT", s + "SK"), ("knee", s + "SK", s + "TH"), ("hip", s + "TH", "PV")):
-            Fp, Mp, _ = proximal[dist]; Rp = kin[prox][0]
-            m_local = resolve(Mp, Rp) / body_mass
-            j = f"{s.lower()}_{joint[:3]}"
-            tally.add(f"{joint} moment (N m/kg)", m_local * sign, get(j + "_moment"))
-            tally.add(f"{joint} power (W/kg)", joint_power(m_local, kin[dist][3], kin[prox][3], Rp), get(j + "_power"))
-            tally.add(f"{joint} force (N/kg)", resolve(Fp, Rp) / body_mass, get(j + "_force_loc"))
-            tally.add(f"{joint} angular velocity (deg/s)",
-                      np.degrees(joint_angular_velocity(kin[prox][3], kin[dist][3], kin[dist][0])) * sign, get(j + "_vel"))
-
-    # the pelvis carries both thighs: their proximal loads, reversed, combined about the pelvis centre of mass
-    R, cg, acc, w, al = kin["PV"]
-    Fd, Md = np.zeros_like(cg), np.zeros_like(cg)
-    for s in "RL":
-        Fp, Mp, P = proximal[s + "TH"]
-        Fd -= Fp; Md += -Mp + np.cross(P - cg, -Fp)
-    Fp, Mp = newton_euler(model["PV"].body, R, cg, acc, w, al, pose["PV"][1], Fd, Md, cg)
-    tally.add("pelvis: proximal force (N)", Fp, get("rPvProxEndForce"))
-    tally.add("pelvis: proximal moment (N m)", Mp, get("rPvProxEndTorque"))
+        j = f"{s.lower()}_{joint[:3]}"
+        tally.add(f"{joint} moment (N m/kg)", q["moment"] * sign, get(j + "_moment"))
+        tally.add(f"{joint} power (W/kg)", q["power"], get(j + "_power"))
+        tally.add(f"{joint} force (N/kg)", q["force"], get(j + "_force_loc"))
+        tally.add(f"{joint} angular velocity (deg/s)", np.degrees(q["angular_velocity"]) * sign, get(j + "_vel"))
 
 
 def main():
@@ -299,7 +240,7 @@ def main():
             continue
         hip_right, foot_radius, body_mass = parsed
         S = standing_positions(Recording(standing))
-        model = build_model(S, hip_right, foot_radius, body_mass)
+        model = make_model(S, hip_right, foot_radius, body_mass)
         # consistency of the stored hip offsets with the published regression: the leg length that gives
         # the stored lateral offset must also give the other two
         asis = float(np.linalg.norm(S["RASI"] - S["LASI"]))

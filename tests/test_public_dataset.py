@@ -42,7 +42,7 @@ def _first_participant():
     else:
         pytest.skip("no participant with a model template, a standing recording and an exported trial")
     from mocapcore import Recording, standing_positions
-    model = v.build_model(standing_positions(Recording(standing)), *parsed)
+    model = v.make_model(standing_positions(Recording(standing)), *parsed)
     trial = int(os.path.basename(mats[0]).split("_T")[1][:2])
     return v, model, parsed, v.find(DATA, f"p{part}_trial{trial}.c3d"), mats[0]
 

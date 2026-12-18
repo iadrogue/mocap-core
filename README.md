@@ -13,6 +13,8 @@ Core processing for optical motion-capture recordings, in plain Python:
 | Segment parameters | mass fractions, frustum centre of mass and inertia | `mocapcore.inertia` |
 | Derivatives | velocities, accelerations, angular velocity from orientations | `mocapcore.derivatives` |
 | Inverse dynamics | Newton-Euler from the ground up; joint moments, forces, powers | `mocapcore.dynamics` |
+| Platform assignment | which force platform pushes on which segment | `mocapcore.assignment` |
+| Lower-body model | pelvis, thighs, shanks, feet wired together, from calibration to joint loads | `mocapcore.model` |
 
 The aim is not only to be correct to within a tolerance, but to give **the same stored numbers** as
 established analysis software does on the same recording. Every step is therefore checked value by value
@@ -53,6 +55,24 @@ knee = End(lateral=S["RLEP"], medial=S["RMEP"])
 ankle = End(lateral=S["RLML"], medial=S["RMML"])
 shank = Segment(segment_frame(knee, ankle), {k: S[k] for k in ("RLEP", "RMEP", "RLML", "RMML", "RSH1")})
 R, origin, residual = shank.track({k: lowpass(rec.marker(k), 6.0, rec.rate) for k in shank.names})
+```
+
+The whole lower body, from a standing calibration to joint moments (marker names configurable with
+`MarkerNames`):
+
+```python
+from mocapcore import (LowerBodyModel, davis_hip_centre, assignment_masks, ground_on_feet, at_frames)
+
+model = LowerBodyModel(S, davis_hip_centre(leg_length=0.88, asis_distance=0.24), foot_radius=0.048,
+                       body_mass=70.0)
+poses = model.track({k: lowpass(rec.marker(k), 6.0, rec.rate) for k in model.marker_names})
+angles = model.joint_angles(poses)                       # {"R hip": (frames, 3) degrees, ...}
+kin = model.kinematics(poses, rec.rate)
+
+plates = [tuple(at_frames(v, rec.analog_per_frame) for v in plate.compute(...)) for plate, _ in force_platforms(rec)]
+segments = assignment_masks([(f[:, 2], cop) for f, cop, _ in plates], {n: kin[n].cg for n in model.segments})
+loads = model.inverse_dynamics(poses, kin, ground_on_feet(plates, {s: segments[s + "FT"] for s in "RL"}))
+joints = model.joint_loads(poses, kin, loads)            # {"R knee": {"moment": ..., "power": ...}, ...}
 ```
 
 All results are float64 arrays holding single-precision values, the precision motion-capture data is
