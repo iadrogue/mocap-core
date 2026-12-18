@@ -88,40 +88,41 @@ Reference: van der Zee, Mundinger and Kuo, *A biomechanics dataset of healthy hu
 speeds, step lengths and step widths*, Scientific Data (2022), released under CC0. It provides the raw
 C3D recordings and, for the same trials, the values its authors exported from their processing software.
 
-Eleven trials from eight participants (`validation/validate_walking.py`, details in
+58 trials from all ten participants (`validation/validate_walking.py`, details in
 [docs/VALIDATION.md](docs/VALIDATION.md)); "identical" means equal as single-precision numbers:
 
 | Signal | Values compared | Identical |
 |---|---:|---:|
-| Markers as recorded | 7,957,815 | 100 % |
-| Marker residual and camera mask | 5,305,210 | 100 % |
-| Markers, low-pass 6 Hz | 7,914,615 | 100 % |
-| Analog channels as recorded | 9,242,760 | 100 % |
-| Analog channels, low-pass 25 Hz | 9,242,760 | 100 % |
-| Ground reaction force | 4,621,380 | 99.39 % |
-| Centre of pressure | 4,621,380 | 99.60 % |
-| Free moment | 4,621,380 | 98.97 % |
+| Markers as recorded | 42,841,815 | 100 % |
+| Marker residual and camera mask | 28,561,210 | 100 % |
+| Markers, low-pass 6 Hz | 42,582,615 | 100 % |
+| Analog channels as recorded | 49,850,760 | 100 % |
+| Analog channels, low-pass 25 Hz | 49,850,760 | 100 % |
+| Ground reaction force | 24,925,380 | 99.57 % |
+| Centre of pressure | 24,925,380 | 99.61 % |
+| Free moment | 24,925,380 | 99.11 % |
 
-Segment model, eight trials from six participants (`validation/validate_walking_model.py`); absolute
-difference from the reference:
+Segment model and inverse dynamics, 51 trials from nine participants
+(`validation/validate_walking_model.py`); absolute difference from the reference:
 
 | Quantity | Median | Largest |
 |---|---:|---:|
-| Pelvis, shank and foot ends, hip joint centres | 0.0001 to 0.0004 mm | 0.003 mm |
+| Pelvis, shank and foot ends, hip joint centres | 0.00005 to 0.0004 mm | 0.003 mm |
 | Thigh ends | 0.04 mm | 0.7 mm |
-| Ankle angles | 0.0004 deg | 0.002 deg |
-| Hip and knee angles | 0.005 deg | 0.5 deg |
-| Ankle moment | 8e-7 N m/kg | 1.2e-4 N m/kg |
+| Ankle angles | 0.0003 deg | 0.002 deg |
+| Hip and knee angles | 0.005 deg | 0.7 deg |
+| Ankle moment | 7e-7 N m/kg | 1.3e-4 N m/kg |
 | Knee and hip moments | 1e-5 to 1e-4 N m/kg | 0.014 N m/kg |
+| Velocities, joint angular velocities, whole-body centre of mass, pelvis loads | see the notes | |
 
 Joint moments here use the export's platform-to-foot assignment. The library's own assignment rule
-(nearest segment centre of mass, averaged over each contact) gives the same assignment for 98.95 % of
-force structures and 97.9 % of contacts above 20 N.
+(nearest segment centre of mass, averaged over each contact) gives the same assignment for 98.8 % of
+force structures and 97.7 % of contacts above 20 N.
 
 The thigh is the one segment whose definition is not reproduced exactly; see the validation notes.
 
-Where force-platform values differ, they differ by one single-precision step (force at most 1.2e-4 N;
-centre of pressure at most 1.2e-7 m and free moment at most 1.2e-5 N m while the platform carries more
+Where force-platform values differ, they differ by one single-precision step (force at most 2.4e-4 N;
+centre of pressure at most 4.8e-7 m and free moment at most 3.1e-5 N m while the platform carries more
 than 50 N). Near foot contact and toe-off the centre of pressure divides by a force close to zero and
 one step in the force becomes large; see the validation notes.
 

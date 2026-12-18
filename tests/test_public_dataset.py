@@ -68,3 +68,18 @@ def test_force_assignment_rule_matches_the_reference():
     assert v.check_trial(c3d, mat, model, parsed[0], v.Tally(), parsed[2], True, a, False)
     assert a.same / (a.same + a.differ) > 0.97
     assert a.contacts - a.contacts_differ >= 0.95 * a.contacts
+
+
+@pytest.mark.parametrize("part,trial", [(5, 15), (9, 15), (6, 1)])
+def test_filter_end_samples_match_the_reference(part, trial):
+    """Trials whose last filtered samples depend on the single-precision end reflection."""
+    import validate_walking as v
+    c3d = glob.glob(os.path.join(DATA, "**", f"p{part}_trial{trial}.c3d"), recursive=True)
+    mat = glob.glob(os.path.join(DATA, "**", f"p{part}export_T{trial:02d}.mat"), recursive=True)
+    if not c3d or not mat:
+        pytest.skip(f"participant {part} trial {trial} not unpacked")
+    v.MIN_FORCE = -5.0
+    t = v.Tally(); v.check_trial(c3d[0], mat[0], t)
+    share = {k: s / n for k, (s, n, _) in t.rows.items()}
+    assert share["markers, low-pass 6 Hz (m)"] == 1.0
+    assert share["analog, low-pass 25 Hz (V)"] == 1.0

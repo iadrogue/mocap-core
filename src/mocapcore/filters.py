@@ -12,7 +12,8 @@ Details that matter for agreeing with other software to the last stored digit:
 * the signal is stored in single precision and so is every output of the recursion; the arithmetic of
   one step is double precision;
 * the straight line through the first and last sample is removed before filtering and added back after;
-* ``n_reflected`` samples are mirrored about each end point (odd reflection) to settle the recursion;
+* ``n_reflected`` samples are mirrored about each end point (odd reflection, computed in single
+  precision) to settle the recursion;
 * forward pass: the second output is the 1-2-1 average of the first three inputs; backward pass: the
   second output equals the second input;
 * missing samples (NaN) split the signal, and every gap-free run is filtered on its own.
@@ -64,7 +65,15 @@ def _filter_run(x, c, n_reflected):
     slope = F32((x[-1] - x[0]) / F32(n_samples - 1))
     line = (slope * np.arange(n_samples, dtype=F32)).astype(F32)
     d = ((x - line).astype(F32) - x[0]).astype(F32).astype(float)
-    ext = np.concatenate([2 * d[0] - d[n:0:-1], d, 2 * d[-1] - d[-2:-n - 2:-1]]) if n > 0 else d
+    # odd reflection in single precision, F32(2 * end - sample): at the start the end value is exactly 0, at
+    # the end it is the small residue of the detrending, and rounding there decides the last digit
+    if n > 0:
+        d32 = d.astype(F32)
+        head = (F32(2) * d32[0] - d32[n:0:-1]).astype(F32).astype(float)
+        tail = (F32(2) * d32[-1] - d32[-2:-n - 2:-1]).astype(F32).astype(float)
+        ext = np.concatenate([head, d, tail])
+    else:
+        ext = d
     y = _recursion(np.ascontiguousarray(ext), c, True)
     y = _recursion(np.ascontiguousarray(y[::-1]), c, False)[::-1]
     y = y[n:n + n_samples]

@@ -42,7 +42,9 @@ Steps, for each gap-free run of samples:
 1. Round the input to single precision.
 2. Remove the straight line through the first and the last sample: slope `(x[N-1] - x[0]) / (N - 1)`
    in single precision; subtract `slope * n`, then `x[0]`, each rounded to single precision.
-3. Extend both ends by `n_reflected` samples mirrored about the end point (`2 d[0] - d[k]`).
+3. Extend both ends by `n_reflected` samples mirrored about the end point (`2 d[0] - d[k]`), computed in
+   single precision. At the far end the end value is a small residue of the detrending, and rounding the
+   reflected values in double precision changes the last digit of the final few filtered samples.
 4. Forward pass. `y[0] = x[0]`; `y[1] = ((x[0] + 2 x[1]) + x[2]) / 4` accumulated in single precision;
    afterwards the recursion, each step computed in double and stored in single precision.
 5. Backward pass over the reversed output, the same recursion, with `y[1] = x[1]`.

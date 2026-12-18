@@ -14,32 +14,34 @@ identical when they are equal as single-precision numbers, or both missing.
 
 ## Result
 
-Eleven trials from eight participants: participant 1 trials 1, 2, 20; participant 2 trials 1, 12;
-participant 3 trials 1, 10; participants 5, 7, 9, 10 one trial each (17, 25, 33, 5). 35 markers at
-120 Hz and two type-4 force platforms at 1200 Hz, 60 s per trial (participant 3 trial 1: 42 s).
+58 trials from all ten participants: five per participant (trials 1, 8, 15, 22, 29), plus participant 1
+trials 2 and 20, participant 2 trial 12, participant 3 trial 10, participants 5, 7, 9 trials 17, 25, 33.
+35 markers at 120 Hz and two type-4 force platforms at 1200 Hz, 60 s per trial (a few shorter).
 
 | Signal | Values | Identical | Share | Largest difference |
 |---|---:|---:|---:|---:|
-| Markers as recorded (m) | 7,957,815 | 7,957,815 | 100 % | 0 |
-| Marker residual and camera mask | 5,305,210 | 5,305,210 | 100 % | 0 |
-| Markers, low-pass 6 Hz (m) | 7,914,615 | 7,914,615 | 100 % | 0 |
-| Analog as recorded (V) | 9,242,760 | 9,242,760 | 100 % | 0 |
-| Analog, low-pass 25 Hz (V) | 9,242,760 | 9,242,760 | 100 % | 0 |
-| Ground reaction force (N) | 4,621,380 | 4,593,349 | 99.39 % | 1.2e-4 |
-| Centre of pressure (m) | 4,621,380 | 4,602,973 | 99.60 % | see below |
-| Free moment (N m) | 4,621,380 | 4,573,782 | 98.97 % | see below |
-| Centre of pressure, load above 50 N | 2,816,805 | 2,812,648 | 99.85 % | 1.2e-7 |
-| Free moment, load above 50 N | 2,816,805 | 2,777,861 | 98.62 % | 1.2e-5 |
+| Markers as recorded (m) | 42,841,815 | 42,841,815 | 100 % | 0 |
+| Marker residual and camera mask | 28,561,210 | 28,561,210 | 100 % | 0 |
+| Markers, low-pass 6 Hz (m) | 42,582,615 | 42,582,615 | 100 % | 0 |
+| Analog as recorded (V) | 49,850,760 | 49,850,760 | 100 % | 0 |
+| Analog, low-pass 25 Hz (V) | 49,850,760 | 49,850,760 | 100 % | 0 |
+| Ground reaction force (N) | 24,925,380 | 24,818,393 | 99.57 % | 2.4e-4 |
+| Centre of pressure (m) | 24,925,380 | 24,827,181 | 99.61 % | see below |
+| Free moment (N m) | 24,925,380 | 24,704,503 | 99.11 % | see below |
+| Centre of pressure, load above 50 N | 14,982,498 | 14,960,588 | 99.85 % | 4.8e-7 |
+| Free moment, load above 50 N | 14,982,498 | 14,805,234 | 98.82 % | 3.1e-5 |
 
-Two filtered marker signals are absent from the exports and were not compared. The recordings store
+Twelve filtered marker signals are absent from the exports and were not compared. The recordings store
 markers as integers with DEC-format floating-point parameters; the residual and camera mask are the
 low and high byte of each sample's fourth word, the residual in units of the point scale (mm here).
 
 ## Reading the force-platform rows
 
-* The force differs from the reference in 0.61 % of the values, always by one single-precision step.
-  The cause is not identified; candidates are the order of the six-term sum and the last digit of the
-  baseline.
+* The force differs from the reference in 0.43 % of the values, always by one single-precision step,
+  and only in the horizontal components. The cause is not identified. Ruled out on four trials: other
+  orders of the six-term sum, fused multiply-add for any subset of the terms, sums or products in double
+  precision, other ways of applying the moment scale, other baseline arithmetic or ranges, and filtering
+  after removing the baseline.
 * The centre of pressure is a moment divided by the vertical force. On an instrumented treadmill each
   platform is unloaded for part of every stride, and around those instants the force passes through
   zero: one step in the force then moves the quotient by an arbitrary amount (differences of metres
@@ -70,21 +72,28 @@ on each participant's standing recording, as described in the dataset's model fi
 | Shank | knee epicondyles; malleoli | epicondyles, malleoli, three shank markers |
 | Foot | malleoli; fifth metatarsal (lateral) with a radius of 0.048 m | fifth metatarsal, heel, malleoli |
 
-The hip joint centre offsets are read from each participant's model file. Eight trials, participants 2,
-3, 5, 7, 9, 10 (participant 1 has an empty model file in the archive). Absolute differences from the
-exported values:
+The hip joint centre offsets are read from each participant's model file. 51 trials: participants 2 to
+10, five trials each (1, 8, 15, 22, 29) plus the earlier ones (participant 1 has an empty model file in
+the archive). Absolute differences from the exported values:
 
 | Quantity | Values | Median | 95 % | Largest |
 |---|---:|---:|---:|---:|
-| Pelvis ends (m) | 332,538 | 6e-8 | 3e-7 | 5e-7 |
-| Hip joint centres (m) | 332,538 | 5e-8 | 2e-7 | 3e-7 |
-| Shank ends (m) | 665,076 | 2e-7 | 9e-7 | 1.2e-6 |
-| Foot ends (m) | 665,076 | 3e-7 | 1.2e-6 | 2.6e-6 |
-| Thigh ends (m) | 665,076 | 4e-5 | 4.7e-4 | 6.6e-4 |
-| Tracking residuals, all segments (m) | 387,961 | 3e-7 | 1.4e-6 | 3.7e-6 |
-| Ankle angles (deg) | 332,538 | 0.0004 | 0.0009 | 0.0016 |
-| Hip angles (deg) | 332,538 | 0.004 | 0.09 | 0.16 |
-| Knee angles (deg) | 332,538 | 0.005 | 0.09 | 0.54 |
+| Pelvis: proximal end (m) | 1,095,069 | 4.7e-8 | 2.7e-7 | 4.2e-7 |
+| Pelvis: distal end (m) | 1,095,069 | 7.5e-8 | 3.9e-7 | 5.2e-7 |
+| Hip joint centre (m) | 2,190,138 | 4.8e-8 | 2.7e-7 | 4.8e-7 |
+| Shank: proximal end (m) | 2,190,138 | 2.4e-7 | 9.1e-7 | 1.3e-6 |
+| Shank: distal end (m) | 2,190,138 | 1.6e-7 | 6.5e-7 | 1.5e-6 |
+| Foot: proximal end (m) | 2,190,138 | 1.9e-7 | 1.3e-6 | 2e-6 |
+| Foot: distal end (m) | 2,190,138 | 4.1e-7 | 1.2e-6 | 2.6e-6 |
+| Thigh: proximal end (m) | 2,190,138 | 4.4e-5 | 4.6e-4 | 6e-4 |
+| Thigh: distal end (m) | 2,190,138 | 4.4e-5 | 4.3e-4 | 6.6e-4 |
+| Pelvis: tracking residual (m) | 365,023 | 1.9e-7 | 5e-7 | 5.9e-7 |
+| Thigh: tracking residual (m) | 730,046 | 2.2e-7 | 8.1e-7 | 1.3e-6 |
+| Shank: tracking residual (m) | 730,046 | 2.9e-7 | 9.3e-7 | 1.8e-6 |
+| Foot: tracking residual (m) | 730,046 | 3e-7 | 1.5e-6 | 3.9e-6 |
+| Ankle angle (deg) | 2,190,138 | 3.1e-4 | 9e-4 | 1.7e-3 |
+| Hip angle (deg) | 2,190,138 | 3.7e-3 | 0.09 | 0.16 |
+| Knee angle (deg) | 2,190,138 | 5.2e-3 | 0.087 | 0.66 |
 
 Positions are compared in metres at single precision, whose resolution near 1 m is 1.2e-7 m: pelvis,
 hip centres, shank and foot agree at that level. They are not identical value for value, because the
@@ -116,32 +125,70 @@ hip moments up to 0.005 and 0.014 N m/kg.
 
 ## Inverse dynamics
 
-Same eight trials. The model's masses, centres of mass and inertias follow section 7 of METHODS.md, with
+Same 51 trials. The model's masses, centres of mass and inertias follow section 7 of METHODS.md, with
 the body mass from each participant's model file. For this table, which platform loads which foot is read
 from the export (`--export-assignment`), so that only the mechanics are compared; the forces themselves
-are this library's. With this library's own assignment (section 10 of METHODS.md, next section) the
-medians and 95th percentiles are unchanged to two digits, and the largest differences become those of
-the few contacts assigned differently. Absolute differences:
+are this library's. With this library's own assignment (section 10 of METHODS.md) the medians and 95th
+percentiles are unchanged to two digits, and the largest differences become those of the few contacts
+assigned differently. Thigh, hip and pelvis rows carry the thigh difference described above. Absolute
+differences:
 
 | Quantity | Values | Median | 95 % | Largest |
 |---|---:|---:|---:|---:|
-| Centre of mass, pelvis / shank / foot (m) | 831,345 | 2e-7 | 1e-6 | 3e-6 |
-| Centre of mass acceleration, pelvis / shank / foot (m/s2) | 830,985 | 2e-4 | 1.4e-3 | 8e-3 |
-| Angular velocity, pelvis / shank / foot (rad/s) | 831,105 | 6e-7 | 4e-6 | 9e-4 |
-| Rotational energy, shank / foot (J) | 221,628 | 1e-7 | 2e-6 | 1e-5 |
-| Ankle: force at the foot (N) | 332,346 | 1.4e-4 | 1.5e-3 | 9e-3 |
-| Ankle moment (N m/kg) | 332,346 | 8e-7 | 1.3e-5 | 1.2e-4 |
-| Ankle power (W/kg) | 332,346 | 4e-7 | 1.2e-5 | 4e-4 |
-| Knee: force at the shank (N) | 332,346 | 8e-4 | 5e-3 | 0.025 |
-| Knee moment (N m/kg) | 332,346 | 1.4e-5 | 3.6e-4 | 5e-3 |
-| Hip moment (N m/kg) | 332,346 | 9e-5 | 1.7e-3 | 0.014 |
-| Velocity of centre of mass and segment ends, pelvis / shank / foot (m/s) | 2,326,758 | 7e-7 | 5e-6 | 4e-5 |
-| Ankle / knee joint angular velocity (deg/s) | 664,884 | 2e-4 | 2e-3 | 0.04 |
-| Shank centre of mass from the ankle, shank axes (m) | 332,538 | 3e-7 | 1.3e-6 | 4e-6 |
-| Whole-body centre of mass (m) | 166,269 | 1.2e-5 | 1.2e-4 | 1.8e-4 |
+| Pelvis: centre of mass (m) | 1,095,069 | 4.7e-8 | 2.6e-7 | 4.7e-7 |
+| Pelvis: centre of mass acceleration (m/s2) | 1,094,610 | 3e-4 | 1.8e-3 | 6.2e-3 |
+| Pelvis: angular velocity (rad/s) | 1,094,763 | 1.4e-7 | 8.6e-7 | 6e-6 |
+| Pelvis: angular acceleration (rad/s2) | 1,094,457 | 1e-5 | 8.7e-5 | 6e-4 |
+| Pelvis: centre of mass velocity (m/s) | 1,094,610 | 7.1e-7 | 4.4e-6 | 1.4e-5 |
+| Pelvis: end velocity (m/s) | 1,094,610 | 5e-7 | 3.1e-6 | 7.4e-6 |
+| Thigh: centre of mass (m) | 2,190,138 | 3e-5 | 3.3e-4 | 5.1e-4 |
+| Thigh: centre of mass acceleration (m/s2) | 2,189,220 | 6.7e-4 | 5e-3 | 0.044 |
+| Thigh: angular velocity (rad/s) | 2,189,526 | 7e-7 | 6.3e-6 | 2.6e-4 |
+| Thigh: angular acceleration (rad/s2) | 2,188,914 | 2.9e-5 | 2e-4 | 0.02 |
+| Thigh: centre of mass velocity (m/s) | 2,189,220 | 2.6e-5 | 4.5e-4 | 3.1e-3 |
+| Thigh: end velocity (m/s) | 4,378,440 | 3e-5 | 4.7e-4 | 3.9e-3 |
+| Thigh: rotational energy (J) | 729,842 | 1.1e-5 | 1.7e-4 | 1.5e-3 |
+| Shank: centre of mass (m) | 2,190,138 | 2.2e-7 | 1.2e-6 | 3.4e-6 |
+| Shank: centre of mass acceleration (m/s2) | 2,189,220 | 2.3e-4 | 1.3e-3 | 5.4e-3 |
+| Shank: angular velocity (rad/s) | 2,189,526 | 5.4e-7 | 3.6e-6 | 1.5e-4 |
+| Shank: angular acceleration (rad/s2) | 2,188,914 | 2.7e-5 | 1.6e-4 | 0.018 |
+| Shank: centre of mass velocity (m/s) | 2,189,220 | 7.9e-7 | 4.5e-6 | 2.9e-5 |
+| Shank: end velocity (m/s) | 4,378,440 | 6.9e-7 | 3.7e-6 | 1.5e-5 |
+| Shank: rotational energy (J) | 729,842 | 1.6e-7 | 2.7e-6 | 1.5e-5 |
+| Foot: centre of mass (m) | 2,190,138 | 2.5e-7 | 9e-7 | 2.7e-6 |
+| Foot: centre of mass acceleration (m/s2) | 2,189,220 | 1.4e-4 | 1.4e-3 | 8.3e-3 |
+| Foot: angular velocity (rad/s) | 2,189,526 | 1e-6 | 6.6e-6 | 8.9e-4 |
+| Foot: angular acceleration (rad/s2) | 2,188,914 | 5.1e-5 | 2.3e-4 | 0.093 |
+| Foot: centre of mass velocity (m/s) | 2,189,220 | 6e-7 | 5.1e-6 | 4e-5 |
+| Foot: end velocity (m/s) | 4,378,440 | 7e-7 | 5.8e-6 | 4.9e-5 |
+| Foot: rotational energy (J) | 729,842 | 5e-8 | 1e-6 | 4.8e-6 |
+| Whole-body centre of mass (m) | 1,095,069 | 1.1e-5 | 1.2e-4 | 1.8e-4 |
+| Pelvis: centre of mass from the joint below (m) | 2,190,138 | 4.4e-5 | 4.5e-4 | 6e-4 |
+| Thigh: centre of mass from the joint below (m) | 2,190,138 | 4e-5 | 4.4e-4 | 6.4e-4 |
+| Shank: centre of mass from the joint below (m) | 2,190,138 | 3.1e-7 | 1.3e-6 | 4.3e-6 |
+| Foot: proximal force (N) | 2,188,914 | 1.4e-4 | 1.5e-3 | 8.6e-3 |
+| Foot: proximal moment (N m) | 2,188,914 | 3.2e-5 | 5.8e-4 | 3.8e-3 |
+| Shank: proximal force (N) | 2,188,914 | 8e-4 | 4.9e-3 | 0.025 |
+| Shank: proximal moment (N m) | 2,188,914 | 8.4e-5 | 9.7e-4 | 6.1e-3 |
+| Thigh: proximal force (N) | 2,188,914 | 4.9e-3 | 0.034 | 0.26 |
+| Thigh: proximal moment (N m) | 2,188,914 | 4.4e-3 | 0.075 | 0.82 |
+| Pelvis: proximal force (N) | 1,094,457 | 9.3e-3 | 0.05 | 0.37 |
+| Pelvis: proximal moment (N m) | 1,094,457 | 2.5e-3 | 0.018 | 0.12 |
+| Hip moment (N m/kg) | 2,188,914 | 8.1e-5 | 1.2e-3 | 0.014 |
+| Hip power (W/kg) | 2,188,914 | 4.4e-5 | 7.4e-4 | 0.043 |
+| Hip force (N/kg) | 2,188,914 | 7.1e-5 | 5.2e-4 | 4.6e-3 |
+| Hip angular velocity (deg/s) | 2,189,526 | 6.9e-3 | 0.15 | 0.93 |
+| Knee moment (N m/kg) | 2,188,914 | 1.3e-5 | 3.3e-4 | 7.3e-3 |
+| Knee power (W/kg) | 2,188,914 | 1.5e-5 | 3.4e-4 | 9e-3 |
+| Knee force (N/kg) | 2,188,914 | 1.2e-4 | 6.4e-3 | 0.085 |
+| Knee angular velocity (deg/s) | 2,189,526 | 1.8e-4 | 2.4e-3 | 0.018 |
+| Ankle moment (N m/kg) | 2,188,914 | 6.5e-7 | 1.3e-5 | 1.3e-4 |
+| Ankle power (W/kg) | 2,188,914 | 3.1e-7 | 1.1e-5 | 6e-4 |
+| Ankle force (N/kg) | 2,188,914 | 4.8e-6 | 3.1e-5 | 5.5e-4 |
+| Ankle angular velocity (deg/s) | 2,189,526 | 1.7e-4 | 1.6e-3 | 0.041 |
 
 The pelvis's proximal force and moment, with the pelvis as a cylinder of radius and length h (section 7
-of METHODS.md): fed the exported thigh loads and pelvis kinematics, they agree on all eight trials to
+of METHODS.md): fed the exported thigh loads and pelvis kinematics, they agree on eight trials to
 2e-4 N and 3e-5 N m; with this library's own chain they inherit the thigh difference (0.3 N, 0.12 N m).
 
 Rows that involve the thigh (whole-body centre of mass, knee angular velocity through the thigh's
@@ -174,15 +221,15 @@ The dataset's workspaces store no assignment commands, only the model's `Segment
   first frame, the peak, the median, the horizontal distance, an analog-rate mean, frames on the plate,
   or the window shifted by one frame at either end all agree less well.
 
-Agreement of the rule with the export, all eight trials:
+Agreement of the rule with the export, 51 trials:
 
 | | Agree | Of |
 |---|---:|---:|
-| Force structures | 8,232 (98.95 %) | 8,319 |
-| Contacts above 20 N | 812 (97.9 %) | 829 |
-| Platform frames | 109,353 (98.65 %) | 110,846 |
+| Force structures | 52,538 (98.82 %) | 53,164 |
+| Contacts above 20 N | 5,696 (97.7 %) | 5,833 |
+| Platform frames | 718,527 (98.42 %) | 730,046 |
 
-The 17 contacts that differ are assigned in the export but have a mean distance of 0.50 to 0.62 m here;
+On the first eight trials: the 17 contacts that differ were assigned in the export but have a mean distance of 0.50 to 0.62 m here;
 no unassigned contact is below 0.66 m. The best single limit on these data would be about 0.51 m rather than
 0.5 m, so some detail is still missing (for instance in how the reference averages). It is left at the
 documented 0.5 m.
@@ -198,6 +245,6 @@ documented 0.5 m.
 * Type-2 platforms (synthetic tests only), tilted platforms, a non-zero `ORIGIN` parameter.
 * Reconstruction residual and camera mask of floating-point recordings written with DEC floats (not
   decoded; Intel floating-point and integer recordings are).
-* The exact form of the force platform assignment (agreement 98.95 % of force structures, see above).
-* Signals with gaps in filtered form beyond what the eight trials contain.
-* The other 322 trials of the dataset. The script runs on as many as are unpacked.
+* The exact form of the force platform assignment (agreement 98.8 % of force structures, see above).
+* Signals with gaps in filtered form beyond what the 58 trials contain.
+* The other 272 trials of the dataset. The script runs on as many as are unpacked.
