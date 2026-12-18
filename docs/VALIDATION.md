@@ -14,26 +14,30 @@ identical when they are equal as single-precision numbers, or both missing.
 
 ## Result
 
-Eight trials: participant 1 trials 1, 2, 20; participants 3, 5, 7, 9, 10 one trial each (10, 17, 25,
-33, 5). 35 markers at 120 Hz and two type-4 force platforms at 1200 Hz, 60 s per trial.
+Eleven trials from eight participants: participant 1 trials 1, 2, 20; participant 2 trials 1, 12;
+participant 3 trials 1, 10; participants 5, 7, 9, 10 one trial each (17, 25, 33, 5). 35 markers at
+120 Hz and two type-4 force platforms at 1200 Hz, 60 s per trial (participant 3 trial 1: 42 s).
 
 | Signal | Values | Identical | Share | Largest difference |
 |---|---:|---:|---:|---:|
-| Markers as recorded (m) | 5,918,400 | 5,918,400 | 100 % | 0 |
-| Markers, low-pass 6 Hz (m) | 5,875,200 | 5,875,200 | 100 % | 0 |
-| Analog as recorded (V) | 6,912,000 | 6,912,000 | 100 % | 0 |
-| Analog, low-pass 25 Hz (V) | 6,912,000 | 6,912,000 | 100 % | 0 |
-| Ground reaction force (N) | 3,456,000 | 3,446,932 | 99.74 % | 1.2e-4 |
-| Centre of pressure (m) | 3,456,000 | 3,440,575 | 99.55 % | see below |
-| Free moment (N m) | 3,456,000 | 3,425,617 | 99.12 % | see below |
-| Centre of pressure, load above 50 N | 2,110,533 | 2,106,963 | 99.83 % | 1.2e-7 |
-| Free moment, load above 50 N | 2,110,533 | 2,086,750 | 98.87 % | 1.2e-5 |
+| Markers as recorded (m) | 7,957,815 | 7,957,815 | 100 % | 0 |
+| Marker residual and camera mask | 5,305,210 | 5,305,210 | 100 % | 0 |
+| Markers, low-pass 6 Hz (m) | 7,914,615 | 7,914,615 | 100 % | 0 |
+| Analog as recorded (V) | 9,242,760 | 9,242,760 | 100 % | 0 |
+| Analog, low-pass 25 Hz (V) | 9,242,760 | 9,242,760 | 100 % | 0 |
+| Ground reaction force (N) | 4,621,380 | 4,593,349 | 99.39 % | 1.2e-4 |
+| Centre of pressure (m) | 4,621,380 | 4,602,973 | 99.60 % | see below |
+| Free moment (N m) | 4,621,380 | 4,573,782 | 98.97 % | see below |
+| Centre of pressure, load above 50 N | 2,816,805 | 2,812,648 | 99.85 % | 1.2e-7 |
+| Free moment, load above 50 N | 2,816,805 | 2,777,861 | 98.62 % | 1.2e-5 |
 
-Two filtered marker signals are absent from the exports and were not compared.
+Two filtered marker signals are absent from the exports and were not compared. The recordings store
+markers as integers with DEC-format floating-point parameters; the residual and camera mask are the
+low and high byte of each sample's fourth word, the residual in units of the point scale (mm here).
 
 ## Reading the force-platform rows
 
-* The force differs from the reference in 0.26 % of the values, always by one single-precision step.
+* The force differs from the reference in 0.61 % of the values, always by one single-precision step.
   The cause is not identified; candidates are the order of the six-term sum and the last digit of the
   baseline.
 * The centre of pressure is a moment divided by the vertical force. On an instrumented treadmill each
@@ -51,7 +55,7 @@ Two filtered marker signals are absent from the exports and were not compared.
   channels over all analog samples of that range.
 * **Unloaded threshold.** The export script the authors published with their example code sets the
   force-platform threshold to -5 (N). The data agree: a sample is unloaded exactly when the vertical
-  force is below -5 N (largest unloaded value -5.02 N, smallest loaded value -4.99 N, eight trials).
+  force is below -5 N (largest unloaded value -5.02 N, smallest loaded value -4.99 N, first eight trials).
   `--min-force -5` reproduces it.
 
 ## Segment model
@@ -179,8 +183,8 @@ documented 0.5 m.
 ## Not validated
 
 * Type-2 platforms (synthetic tests only), tilted platforms, a non-zero `ORIGIN` parameter.
-* Reconstruction residual and camera mask of marker samples: the dataset's recordings are stored in
-  integer format, for which they are not decoded here.
+* Reconstruction residual and camera mask of floating-point recordings written with DEC floats (not
+  decoded; Intel floating-point and integer recordings are).
 * The exact form of the force platform assignment (agreement 98.95 % of force structures, see above).
 * Pelvis inertia, and quantities the dataset exports but this library does not compute (segment end velocities,
   whole-body centre of mass).

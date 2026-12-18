@@ -64,18 +64,19 @@ Reference: van der Zee, Mundinger and Kuo, *A biomechanics dataset of healthy hu
 speeds, step lengths and step widths*, Scientific Data (2022), released under CC0. It provides the raw
 C3D recordings and, for the same trials, the values its authors exported from their processing software.
 
-Eight trials from five participants (`validation/validate_walking.py`, details in
+Eleven trials from eight participants (`validation/validate_walking.py`, details in
 [docs/VALIDATION.md](docs/VALIDATION.md)); "identical" means equal as single-precision numbers:
 
 | Signal | Values compared | Identical |
 |---|---:|---:|
-| Markers as recorded | 5,918,400 | 100 % |
-| Markers, low-pass 6 Hz | 5,875,200 | 100 % |
-| Analog channels as recorded | 6,912,000 | 100 % |
-| Analog channels, low-pass 25 Hz | 6,912,000 | 100 % |
-| Ground reaction force | 3,456,000 | 99.74 % |
-| Centre of pressure | 3,456,000 | 99.55 % |
-| Free moment | 3,456,000 | 99.12 % |
+| Markers as recorded | 7,957,815 | 100 % |
+| Marker residual and camera mask | 5,305,210 | 100 % |
+| Markers, low-pass 6 Hz | 7,914,615 | 100 % |
+| Analog channels as recorded | 9,242,760 | 100 % |
+| Analog channels, low-pass 25 Hz | 9,242,760 | 100 % |
+| Ground reaction force | 4,621,380 | 99.39 % |
+| Centre of pressure | 4,621,380 | 99.60 % |
+| Free moment | 4,621,380 | 98.97 % |
 
 Segment model, eight trials from six participants (`validation/validate_walking_model.py`); absolute
 difference from the reference:
@@ -110,8 +111,8 @@ python validation/validate_walking.py /path/to/dataset --min-force -5
 
 * Force platforms of C3D type 2 and type 4. Type 4 is validated on the dataset above; type 2 follows the
   same formulas and is covered by synthetic tests only.
-* The reconstruction residual and camera mask of each marker sample are decoded for floating-point C3D
-  files only.
+* The reconstruction residual and camera mask of each marker sample are decoded for integer and Intel
+  floating-point C3D files (not for DEC floating point).
 * The rigid-body fit is the textbook closed form in double precision: agreement with other software is at
   the level of single-precision rounding, not bit for bit.
 * Force platform assignment by the nearest-centre-of-mass rule; check it, or set it yourself, for

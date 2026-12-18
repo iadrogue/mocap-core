@@ -59,28 +59,44 @@ class Recording:
         return self.points[:, self.labels.index(name), :]
 
     def residuals_and_cameras(self):
-        """Per sample the reconstruction residual (metres) and the camera mask, read from the 4th word of a
-        point record (low byte: residual in units of the scale factor, high byte: one bit per camera).
-        Invalid samples are (-1, 0). Returns (frames, markers, 2), or None for files that are not stored
-        as Intel floating point."""
+        """Per sample the reconstruction residual and the camera mask, read from the 4th word of a point
+        record: low byte the residual in units of the point scale factor, high byte one bit per camera.
+        The residual is returned in the file's length unit (usually mm). Invalid samples (negative 4th
+        word) are (-1, 0). Returns (frames, markers, 2), or None where the layout is not handled: big-endian
+        files, and floating-point data written with DEC floats."""
         n_points = len(self.labels)
+        point = self._c["parameters"]["POINT"]
+        scale = float(np.ravel(point["SCALE"]["value"])[0])                  # decoded by ezc3d whatever the format
+        start = int(np.ravel(point["DATA_START"]["value"])[0])
         with open(self.path, "rb") as f:
             header = f.read(512)
             words = struct.unpack("<256H", header)
-            scale = struct.unpack("<f", header[12:16])[0]
-            if header[1] != 80 or scale >= 0 or words[1] != n_points:
+            f.seek((header[0] - 1) * 512)
+            processor = f.read(4)[3] - 83                                    # 1 Intel, 2 DEC, 3 MIPS (big endian)
+            if processor == 3 or words[1] != n_points:
                 return None
-            record = words[1] * 4 + words[2]
-            f.seek((words[8] - 1) * 512)
-            raw = np.fromfile(f, "<f4", self.n_frames * record)
-        if raw.size != self.n_frames * record:
-            return None
-        w4 = raw.reshape(self.n_frames, record)[:, 3:4 * n_points:4]
-        v = np.where(w4 < 0, 0, w4).astype(np.int64)
+            record = words[1] * 4 + words[2]                                 # words per frame: points, then analog
+            f.seek((start - 1) * 512)
+            if scale < 0:                                                    # floating point: 4-byte words
+                if processor != 1:
+                    return None                                              # DEC floats: not decoded here
+                raw = np.fromfile(f, "<f4", self.n_frames * record)
+                if raw.size != self.n_frames * record:
+                    return None
+                w4 = raw.reshape(self.n_frames, record)[:, 3:4 * n_points:4]
+                bad = w4 < 0
+                v = np.where(bad, 0, w4).astype(np.int64)
+            else:                                                            # integer: 2-byte words, the 4th signed
+                raw = np.fromfile(f, "<i2", self.n_frames * record)
+                if raw.size != self.n_frames * record:
+                    return None
+                w4 = raw.reshape(self.n_frames, record)[:, 3:4 * n_points:4].astype(np.int64)
+                bad = w4 < 0
+                v = np.where(bad, 0, w4)
         res = ((v & 255).astype(F32) * F32(abs(scale))).astype(F32).astype(float)
         cam = (v >> 8).astype(float)
-        res[w4 < 0] = -1.0
-        cam[w4 < 0] = 0.0
+        res[bad] = -1.0
+        cam[bad] = 0.0
         return np.stack([res, cam], axis=2)
 
     # ------------------------------------------------------------------ force platforms

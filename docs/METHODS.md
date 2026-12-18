@@ -9,6 +9,11 @@ values in single precision; results here are rounded to single precision whereve
   with scale 0.001 for millimetres. Converting in double and rounding afterwards changes about half of
   all samples by one single-precision step.
 * A sample the file marks as invalid (negative residual) becomes NaN in all three coordinates.
+* `residuals_and_cameras()` decodes the fourth word of each point sample: low byte the reconstruction
+  residual in units of the point scale (returned in the file's length unit), high byte one bit per
+  camera. The scale and data start are taken from the POINT parameters, not the header, because files
+  written with DEC processor format store the header scale as a DEC float. Integer and Intel
+  floating-point data are handled.
 * Analog channels are returned in the file's own units and at the analog rate, as single-precision values.
 * Force-platform parameters (type, corners, origin, channels, calibration matrix, zero range) are returned
   per platform.
