@@ -228,7 +228,18 @@ Reported joint quantities, as in the reference dataset:
   divided by body mass (N m/kg);
 * joint force: the proximal force of the distal segment, likewise, divided by body mass (N/kg);
 * joint power: per component, moment times the same component of the relative angular velocity
-  (distal minus proximal) in the proximal axes, divided by body mass; the three add up to the joint power.
+  (distal minus proximal) in the proximal axes, divided by body mass; the three add up to the joint power;
+* joint angular velocity (`joint_angular_velocity`): distal minus proximal angular velocity, in the
+  **distal** axes, reported in deg/s, with the left side's y and z negated like the angles.
+
+Other quantities the reference reports, all reproduced with functions already described:
+
+* velocities of the centre of mass and of the segment ends: `first_derivative` of the positions;
+* whole-body centre of mass (`centre_of_mass`): the mass-weighted mean of the segment centres of mass
+  (pelvis and legs in this model);
+* a segment's centre of mass relative to the joint below it: centre of mass minus the proximal end of
+  the next segment down, in the segment's own axes (`to_segment_frame`); for the pelvis, the next
+  segment is the thigh of that side.
 
 Which platform loads which foot is decided by section 10.
 

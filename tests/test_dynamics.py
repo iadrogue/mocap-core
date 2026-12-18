@@ -85,3 +85,16 @@ def test_joint_power_components_sum_to_total():
     wd, wp = np.array([[1.0, 2.0, 0.5]]), np.array([[0.2, -0.4, 0.1]])
     P = joint_power(m_loc, wd, wp, R)
     assert np.isclose(P.sum(), (R[0] @ m_loc[0]) @ (wd - wp)[0])
+
+
+def test_joint_angular_velocity_is_relative_and_in_distal_axes():
+    from mocapcore import joint_angular_velocity
+    Rd = np.array([[[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]])      # distal turned 90 deg about z
+    w = joint_angular_velocity(np.array([[0.0, 0.0, 1.0]]), np.array([[1.0, 0.0, 1.0]]), Rd)
+    assert np.allclose(w, [[0.0, -1.0, 0.0]])
+
+
+def test_centre_of_mass_is_mass_weighted():
+    from mocapcore import centre_of_mass
+    c = centre_of_mass([1.0, 3.0], np.array([[[0.0, 0.0, 0.0]], [[4.0, 0.0, 0.0]]]))
+    assert np.allclose(c, [[3.0, 0.0, 0.0]])

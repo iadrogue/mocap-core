@@ -24,7 +24,8 @@ from mocapcore import (Recording, lowpass, End, Segment, segment_frame, pelvis_f
                        standing_positions, to_lab, cardan_xyz, force_platforms, DEMPSTER_MASS_FRACTION,
                        frustum_cg_fraction, frustum_inertia, second_derivative, angular_velocity,
                        angular_acceleration, BodySegment, newton_euler, ground_wrench, at_frames, resolve, joint_power,
-                       force_structures, assignment_masks)
+                       force_structures, assignment_masks, first_derivative, joint_angular_velocity,
+                       centre_of_mass, to_segment_frame)
 
 MARKER_CUTOFF, MARKER_REFLECTED = 6.0, 120
 ANALOG_CUTOFF, ANALOG_REFLECTED, MIN_FORCE = 25.0, 6, -5.0
@@ -199,9 +200,22 @@ def check_kinetics(rec, mat, get, model, pose, body_mass, tally, agreement=None,
         tally.add(f"{label}: centre of mass acceleration (m/s2)", kin[name][2], get(cgn + "CGAcc"))
         tally.add(f"{label}: angular velocity (rad/s)", w, get(angn + "AngVel"))
         tally.add(f"{label}: angular acceleration (rad/s2)", kin[name][4], get(angn + "AngAcc"))
+        tally.add(f"{label}: centre of mass velocity (m/s)", first_derivative(cg, fs), get(cgn + "CGVel"))
+        tally.add(f"{label}: end velocity (m/s)", first_derivative(o, fs), get(ends + "ProxEndVel"))
+        if name != "PV":
+            tally.add(f"{label}: end velocity (m/s)", first_derivative(to_lab(R, o, [0, 0, -seg.length]), fs), get(ends + "DistEndVel"))
         if en:
             wl = resolve(w, R)
             tally.add(f"{label}: rotational energy (J)", 0.5 * np.sum(seg.body.inertia * wl * wl, axis=1), get(en + "_rotenergy").ravel())
+    tally.add("whole-body centre of mass (m)", centre_of_mass([seg.body.mass for seg in model.values()],
+                                                             [kin[n][1] for n in model]), get("centerofmass"))
+    # a segment's centre of mass relative to the joint below it (the next segment's proximal end), in its own axes
+    for s in "RL":
+        for seg_name, below, key in (("PV", s + "TH", f"rpv_wrt_{s.lower()}hip"), (s + "TH", s + "SK", f"{s.lower()}th_wrt_{s.lower()}kne"),
+                                     (s + "SK", s + "FT", f"{s.lower()}sk_wrt_{s.lower()}ank")):
+            g = seg_name[-2:] if seg_name != "PV" else "PV"
+            tally.add(f"{GROUP[g]}: centre of mass from the joint below (m)",
+                      to_segment_frame(kin[seg_name][0], pose[below][1], kin[seg_name][1]), get(key))
     # which platform pushes on which segment: our rule, compared with what the export shows
     framed = [(at_frames(force, ratio)[:, 2], at_frames(cop, ratio)) for force, cop, _ in plates]
     ours = assignment_masks(framed, {name: kin[name][1] for name in model})
@@ -250,6 +264,8 @@ def check_kinetics(rec, mat, get, model, pose, body_mass, tally, agreement=None,
             tally.add(f"{joint} moment (N m/kg)", m_local * sign, get(j + "_moment"))
             tally.add(f"{joint} power (W/kg)", joint_power(m_local, kin[dist][3], kin[prox][3], Rp), get(j + "_power"))
             tally.add(f"{joint} force (N/kg)", resolve(Fp, Rp) / body_mass, get(j + "_force_loc"))
+            tally.add(f"{joint} angular velocity (deg/s)",
+                      np.degrees(joint_angular_velocity(kin[prox][3], kin[dist][3], kin[dist][0])) * sign, get(j + "_vel"))
 
 
 def main():

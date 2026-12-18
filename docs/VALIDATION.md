@@ -135,6 +135,15 @@ the few contacts assigned differently. Absolute differences:
 | Knee: force at the shank (N) | 332,346 | 8e-4 | 5e-3 | 0.025 |
 | Knee moment (N m/kg) | 332,346 | 1.4e-5 | 3.6e-4 | 5e-3 |
 | Hip moment (N m/kg) | 332,346 | 9e-5 | 1.7e-3 | 0.014 |
+| Velocity of centre of mass and segment ends, pelvis / shank / foot (m/s) | 2,326,758 | 7e-7 | 5e-6 | 4e-5 |
+| Ankle / knee joint angular velocity (deg/s) | 664,884 | 2e-4 | 2e-3 | 0.04 |
+| Shank centre of mass from the ankle, shank axes (m) | 332,538 | 3e-7 | 1.3e-6 | 4e-6 |
+| Whole-body centre of mass (m) | 166,269 | 1.2e-5 | 1.2e-4 | 1.8e-4 |
+
+Rows that involve the thigh (whole-body centre of mass, knee angular velocity through the thigh's
+angular velocity; also thigh and hip rows not listed: hip angular velocity up to 0.7 deg/s, thigh and
+pelvis centre of mass from the joint below up to 0.6 mm) carry the thigh difference. Fed the exported
+segment centres of mass, the whole-body centre of mass agrees to 5e-8 m.
 
 Accelerations are second differences of positions: a difference of 1e-7 m in position becomes up to
 1.4e-3 m/s2 at 120 Hz, which is the size seen here; forces and moments follow from them. Knee and hip
@@ -186,7 +195,6 @@ documented 0.5 m.
 * Reconstruction residual and camera mask of floating-point recordings written with DEC floats (not
   decoded; Intel floating-point and integer recordings are).
 * The exact form of the force platform assignment (agreement 98.95 % of force structures, see above).
-* Pelvis inertia, and quantities the dataset exports but this library does not compute (segment end velocities,
-  whole-body centre of mass).
+* Pelvis inertia (the dataset exports nothing that depends on it).
 * Signals with gaps in filtered form beyond what the eight trials contain.
 * The other 322 trials of the dataset. The script runs on as many as are unpacked.

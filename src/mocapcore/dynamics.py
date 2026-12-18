@@ -72,3 +72,9 @@ def joint_power(moment_local, omega_distal, omega_proximal, R_proximal):
     """Component-by-component power: each moment component times the same component of the relative
     angular velocity, both in the proximal segment axes. Their sum is the total joint power."""
     return np.asarray(moment_local, float) * resolve(np.asarray(omega_distal) - np.asarray(omega_proximal), R_proximal)
+
+
+def joint_angular_velocity(omega_proximal, omega_distal, R_distal):
+    """Angular velocity of the distal segment relative to the proximal one, in the distal segment axes
+    (rad/s): the convention of the reference dataset's joint velocities, which it reports in deg/s."""
+    return resolve(np.asarray(omega_distal, float) - np.asarray(omega_proximal, float), R_distal)

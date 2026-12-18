@@ -31,3 +31,9 @@ def frustum_inertia(mass, r_proximal, r_distal, length):
     axial = 0.3 * m * rp * rp * (1.0 + x + x ** 2 + x ** 3 + x ** 4) / s
     transverse = axial / 2.0 + m * L * L * 3.0 * (1.0 + 4.0 * x + 10.0 * x ** 2 + 4.0 * x ** 3 + x ** 4) / (80.0 * s * s)
     return np.array([transverse, transverse, axial])
+
+
+def centre_of_mass(masses, positions):
+    """Mass-weighted mean of segment centres of mass: masses (segments,), positions (segments, frames, 3)."""
+    m = np.asarray(masses, float)
+    return np.einsum("s,sfi->fi", m, np.asarray(positions, float)) / m.sum()
